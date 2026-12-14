@@ -36,10 +36,14 @@ export function panel(ctx, x, y, w, h, fill = PALETTE.panel) {
   ctx.fillStyle = frame;
   ctx.fill();
   ctx.restore();
+  ctx.save();
+  ctx.shadowColor = '#ffd60a';
+  ctx.shadowBlur = 10;
   rr(ctx, x - 3, y - 3, w + 6, h + 6, 17);
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = '#f2b705';
+  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = '#ffd60a';
   ctx.stroke();
+  ctx.restore();
   rr(ctx, x + 2, y + 2, w - 4, h - 4, 13);
   ctx.fillStyle = fill;
   ctx.fill();
@@ -78,9 +82,17 @@ export function button(G, ctx, x, y, w, h, label, action, opts = {}) {
   const hover = G.mouse.x >= x && G.mouse.x <= x + w && G.mouse.y >= y && G.mouse.y <= y + h;
   const fill = opts.disabled ? '#b9cdd2' : opts.hot ? (hover ? '#ffe45e' : '#ffd60a') : hover ? '#d8fbff' : '#ffffff';
   ctx.save();
-  if (opts.hot && !opts.disabled) { ctx.shadowColor = '#ffd60a'; ctx.shadowBlur = 16 + Math.sin(G.time * 6) * 6; }
+  if (opts.hot && !opts.disabled) { ctx.shadowColor = '#ffd60a'; ctx.shadowBlur = 20 + Math.sin(G.time * 6) * 7; }
   rr(ctx, x, y, w, h, 10);
-  ctx.fillStyle = fill;
+  const bg = ctx.createLinearGradient(x, y, x, y + h);
+  bg.addColorStop(0, '#ffffff');
+  bg.addColorStop(0.35, fill);
+  bg.addColorStop(1, opts.hot && !opts.disabled ? '#f59e0b' : fill);
+  ctx.fillStyle = bg;
+  ctx.fill();
+  // Glossy top highlight.
+  rr(ctx, x + 3, y + 3, w - 6, h * 0.42, 8);
+  ctx.fillStyle = 'rgba(255,255,255,.55)';
   ctx.fill();
   ctx.restore();
   rr(ctx, x, y, w, h, 10);
@@ -94,25 +106,116 @@ export function button(G, ctx, x, y, w, h, label, action, opts = {}) {
 
 function pseudo(n) { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); }
 
-// Electric sky: saturated gradient, sunburst, drifting storm clouds,
-// distant fortress spires, wind streaks and rain slanting through.
+// Electric sky, v3 maximum flash: cyan-to-orange sunset gradient, huge sun
+// glow, floating deck islands trailing cloud waterfalls, distant lightning
+// flashes, birds, a shaded three-layer cloud sea, wind streaks and rain.
 export function skyBackground(ctx, time, storm = 0.5) {
   const grad = ctx.createLinearGradient(0, 0, 0, VIEW_H);
-  grad.addColorStop(0, '#00a8e8');
-  grad.addColorStop(0.45, '#38e1ff');
-  grad.addColorStop(0.78, '#a8f4ff');
-  grad.addColorStop(1, '#fff0b3');
+  grad.addColorStop(0, '#0090e0');
+  grad.addColorStop(0.34, '#00c8f8');
+  grad.addColorStop(0.58, '#5ce8ff');
+  grad.addColorStop(0.8, '#ffe29a');
+  grad.addColorStop(1, '#ff9e45');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-  // Sunburst top-right.
-  const sun = ctx.createRadialGradient(1140, 60, 10, 1140, 60, 340);
-  sun.addColorStop(0, 'rgba(255,246,170,.95)');
-  sun.addColorStop(0.25, 'rgba(255,214,10,.55)');
-  sun.addColorStop(1, 'rgba(255,214,10,0)');
+  // Huge sun glow, top-right, with rotating rays.
+  ctx.save();
+  ctx.translate(1140, 54);
+  ctx.rotate(time * 0.05);
+  ctx.fillStyle = 'rgba(255,230,120,.20)';
+  for (let i = 0; i < 12; i += 1) {
+    ctx.rotate(Math.PI / 6);
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(430, -26); ctx.lineTo(430, 26);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+  const sun = ctx.createRadialGradient(1140, 54, 8, 1140, 54, 380);
+  sun.addColorStop(0, 'rgba(255,252,210,1)');
+  sun.addColorStop(0.18, 'rgba(255,224,80,.85)');
+  sun.addColorStop(0.45, 'rgba(255,160,40,.35)');
+  sun.addColorStop(1, 'rgba(255,140,30,0)');
   ctx.fillStyle = sun;
-  ctx.fillRect(760, 0, 520, 420);
+  ctx.fillRect(720, 0, 560, 460);
+  ctx.save();
+  ctx.shadowColor = '#ffe45e'; ctx.shadowBlur = 46;
+  ctx.beginPath(); ctx.arc(1140, 54, 40, 0, Math.PI * 2);
+  ctx.fillStyle = '#fff8c9'; ctx.fill();
+  ctx.restore();
+  // Distant lightning: a flash + bolt somewhere in the sky every ~2.7s,
+  // phase-locked to `time` so frozen shot scenes are deterministic.
+  const cycle = Math.floor(time / 2.7);
+  const phase = time - cycle * 2.7;
+  if (phase < 0.34) {
+    const lx = 90 + pseudo(cycle * 3 + 1) * 1100;
+    const alpha = phase < 0.08 ? 0.5 : 0.5 * (1 - (phase - 0.08) / 0.26);
+    ctx.fillStyle = `rgba(255,255,235,${alpha * (0.5 + storm * 0.7)})`;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H * 0.75);
+    drawBolt(ctx, lx + 60, -10, lx, 210 + pseudo(cycle) * 130, cycle * 7 + 3, 3.4);
+    if (pseudo(cycle + 40) > 0.45) drawBolt(ctx, lx + 190, -10, lx + 150, 170, cycle * 11 + 5, 2.2);
+  }
+  // Floating deck islands with cloud waterfalls.
+  for (let i = 0; i < 6; i += 1) {
+    const ix = ((i * 275 + pseudo(i + 60) * 90 - time * (5 + i * 1.6)) % 1560 + 1560) % 1560 - 150;
+    const iy = 96 + pseudo(i + 70) * 300 + Math.sin(time * 0.6 + i * 1.9) * 9;
+    const w = 44 + pseudo(i + 80) * 48;
+    ctx.save();
+    ctx.globalAlpha = 0.62;
+    // Cloud waterfall pouring off the island.
+    const fall = ctx.createLinearGradient(ix, iy, ix, iy + 150);
+    fall.addColorStop(0, 'rgba(255,255,255,.75)');
+    fall.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = fall;
+    ctx.beginPath();
+    ctx.moveTo(ix - w * 0.34, iy + 8);
+    ctx.quadraticCurveTo(ix - w * 0.2, iy + 90, ix - w * 0.3, iy + 150);
+    ctx.lineTo(ix + w * 0.3, iy + 150);
+    ctx.quadraticCurveTo(ix + w * 0.2, iy + 90, ix + w * 0.34, iy + 8);
+    ctx.closePath(); ctx.fill();
+    // Rock keel.
+    ctx.beginPath();
+    ctx.moveTo(ix - w / 2, iy);
+    ctx.lineTo(ix + w / 2, iy);
+    ctx.lineTo(ix + w * 0.13, iy + 34);
+    ctx.lineTo(ix, iy + 48);
+    ctx.lineTo(ix - w * 0.15, iy + 32);
+    ctx.closePath();
+    const keel = ctx.createLinearGradient(ix, iy, ix, iy + 48);
+    keel.addColorStop(0, '#a97c50'); keel.addColorStop(1, '#5b3d26');
+    ctx.fillStyle = keel; ctx.fill();
+    ctx.lineWidth = 2.4; ctx.strokeStyle = 'rgba(10,36,50,.8)'; ctx.stroke();
+    // Porcelain plate top with brass rim + tiny storm rod.
+    ctx.beginPath();
+    ctx.ellipse(ix, iy, w / 2 + 8, 13, 0, 0, Math.PI * 2);
+    const plate = ctx.createLinearGradient(ix - w / 2, iy - 13, ix + w / 2, iy + 13);
+    plate.addColorStop(0, '#ffffff'); plate.addColorStop(0.6, '#a9ecd2'); plate.addColorStop(1, '#14a58f');
+    ctx.fillStyle = plate; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = '#f2b705'; ctx.stroke();
+    ctx.strokeStyle = '#7a4a00'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(ix + w * 0.28, iy - 6); ctx.lineTo(ix + w * 0.28, iy - 34); ctx.stroke();
+    ctx.save();
+    ctx.shadowColor = '#ffd60a'; ctx.shadowBlur = 16;
+    ctx.beginPath(); ctx.arc(ix + w * 0.28, iy - 40, 6.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffe45e'; ctx.fill();
+    ctx.restore();
+    ctx.restore();
+  }
+  // Birds wheeling through the storm.
+  ctx.strokeStyle = 'rgba(8,59,76,.75)';
+  ctx.lineWidth = 2.6;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 9; i += 1) {
+    const bx = ((pseudo(i + 90) * 1400 + time * (36 + i * 5)) % 1420) - 70;
+    const by = 60 + pseudo(i + 95) * 200 + Math.sin(time * 1.4 + i * 2) * 12;
+    const flap = Math.sin(time * 9 + i * 1.7) * 6;
+    ctx.beginPath();
+    ctx.moveTo(bx - 11, by - flap);
+    ctx.quadraticCurveTo(bx - 4, by + 3, bx, by);
+    ctx.quadraticCurveTo(bx + 4, by + 3, bx + 11, by - flap);
+    ctx.stroke();
+  }
   // Distant spires.
-  ctx.fillStyle = 'rgba(0,110,140,.35)';
+  ctx.fillStyle = 'rgba(0,90,120,.32)';
   for (let i = 0; i < 7; i += 1) {
     const x = 40 + i * 185 + pseudo(i) * 60;
     const h = 120 + pseudo(i + 9) * 170;
@@ -120,19 +223,31 @@ export function skyBackground(ctx, time, storm = 0.5) {
     ctx.moveTo(x, 720); ctx.lineTo(x + 26, 720 - h); ctx.lineTo(x + 52, 720); ctx.closePath(); ctx.fill();
     ctx.fillRect(x + 20, 720 - h - 26, 12, 30);
   }
-  // Cloud banks, two speeds.
-  for (let layer = 0; layer < 2; layer += 1) {
-    const speed = layer === 0 ? 9 : 20;
-    const baseY = layer === 0 ? 640 : 676;
-    ctx.fillStyle = layer === 0 ? 'rgba(255,255,255,.82)' : 'rgba(255,255,255,.96)';
+  // Shaded cloud sea: three drifting layers, warm-lit tops, blue bellies.
+  const layers = [
+    { speed: 8, baseY: 606, scale: 0.8, top: 'rgba(255,240,214,.8)', belly: 'rgba(120,190,225,.55)' },
+    { speed: 17, baseY: 648, scale: 1.05, top: 'rgba(255,255,255,.92)', belly: 'rgba(90,170,220,.6)' },
+    { speed: 30, baseY: 692, scale: 1.35, top: 'rgba(255,255,255,.98)', belly: 'rgba(70,150,210,.65)' },
+  ];
+  layers.forEach((layer, li) => {
     for (let i = 0; i < 9; i += 1) {
-      const cx = ((i * 190 + time * speed + pseudo(i + layer * 20) * 80) % 1500) - 110;
-      const cy = baseY + Math.sin(time * 0.7 + i) * 6 + pseudo(i + 3) * 22;
-      for (const [dx, dy, r] of [[0, 0, 52], [46, 8, 40], [-48, 10, 38], [8, -18, 36]]) {
-        ctx.beginPath(); ctx.arc(cx + dx, cy + dy, r, 0, Math.PI * 2); ctx.fill();
+      const cx = ((i * 195 + time * layer.speed + pseudo(i + li * 20) * 80) % 1540) - 130;
+      const cy = layer.baseY + Math.sin(time * 0.7 + i + li) * 6 + pseudo(i + 3) * 20;
+      const blobs = [[0, 0, 54], [48, 9, 42], [-50, 11, 40], [9, -19, 38], [-24, -10, 32]];
+      ctx.fillStyle = layer.belly;
+      for (const [dx, dy, r] of blobs) {
+        ctx.beginPath(); ctx.arc(cx + dx * layer.scale, cy + (dy + 9) * layer.scale, r * layer.scale, 0, Math.PI * 2); ctx.fill();
       }
+      ctx.fillStyle = layer.top;
+      for (const [dx, dy, r] of blobs) {
+        ctx.beginPath(); ctx.arc(cx + dx * layer.scale, cy + dy * layer.scale, r * layer.scale, 0, Math.PI * 2); ctx.fill();
+      }
+      // Warm rim light on the sun side.
+      ctx.strokeStyle = 'rgba(255,190,90,.7)';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(cx + 9 * layer.scale, cy - 19 * layer.scale, 38 * layer.scale, -0.9, 0.7); ctx.stroke();
     }
-  }
+  });
   // High wisps.
   ctx.fillStyle = 'rgba(255,255,255,.55)';
   for (let i = 0; i < 6; i += 1) {
@@ -141,24 +256,24 @@ export function skyBackground(ctx, time, storm = 0.5) {
     ctx.beginPath(); ctx.ellipse(cx, cy, 86, 17, 0, 0, Math.PI * 2); ctx.fill();
   }
   // Wind streaks.
-  ctx.strokeStyle = 'rgba(255,255,255,.65)';
-  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = 'rgba(255,255,255,.7)';
+  ctx.lineWidth = 2.8;
   ctx.lineCap = 'round';
-  for (let i = 0; i < 26; i += 1) {
-    const speed = 260 + pseudo(i) * 220;
+  for (let i = 0; i < 34; i += 1) {
+    const speed = 300 + pseudo(i) * 260;
     const x = ((pseudo(i + 50) * 1400 + time * speed) % 1450) - 90;
     const y = pseudo(i + 80) * 700 + Math.sin(time * 2 + i) * 8;
-    const len = 26 + pseudo(i + 7) * 44;
+    const len = 32 + pseudo(i + 7) * 56;
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y - len * 0.16); ctx.stroke();
   }
   // Rain, heavier with storm charge.
-  const drops = Math.floor(30 + storm * 90);
-  ctx.strokeStyle = 'rgba(190,240,255,.55)';
-  ctx.lineWidth = 1.6;
+  const drops = Math.floor(40 + storm * 130);
+  ctx.strokeStyle = 'rgba(205,245,255,.6)';
+  ctx.lineWidth = 1.7;
   for (let i = 0; i < drops; i += 1) {
-    const x = ((pseudo(i + 120) * 1400 + time * 130) % 1400) - 60;
-    const y = (pseudo(i + 200) * 760 + time * 620) % 760 - 20;
-    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 5, y + 17); ctx.stroke();
+    const x = ((pseudo(i + 120) * 1400 + time * 150) % 1400) - 60;
+    const y = (pseudo(i + 200) * 760 + time * 680) % 760 - 20;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 6, y + 19); ctx.stroke();
   }
 }
 
@@ -172,14 +287,39 @@ export function drawBolt(ctx, x1, y1, x2, y2, seed, width = 4) {
     pts.push([x1 + (x2 - x1) * t + jitter, y1 + (y2 - y1) * t]);
   }
   pts.push([x2, y2]);
-  for (const [w, style] of [[width * 3.2, 'rgba(255,214,10,.35)'], [width * 1.7, '#ffd60a'], [width * 0.8, '#ffffff']]) {
+  ctx.save();
+  ctx.shadowColor = '#ffd60a';
+  ctx.shadowBlur = width * 4;
+  for (const [w, style] of [[width * 3.4, 'rgba(255,190,0,.4)'], [width * 1.8, '#ffd60a'], [width * 0.85, '#ffffff']]) {
     ctx.beginPath();
     ctx.moveTo(pts[0][0], pts[0][1]);
     for (const p of pts.slice(1)) ctx.lineTo(p[0], p[1]);
     ctx.lineWidth = w;
     ctx.strokeStyle = style;
     ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
     ctx.stroke();
+  }
+  ctx.restore();
+  // Branching arcs forking off the main channel.
+  if (width >= 2.4) {
+    for (let i = 2; i < segs - 1; i += 2) {
+      const [bx, by] = pts[i];
+      const dir = pseudo(seed * 29 + i * 3) > 0.5 ? 1 : -1;
+      const len = 34 + pseudo(seed + i * 11) * 52;
+      const ex = bx + dir * len;
+      const ey = by + len * (0.55 + pseudo(seed + i) * 0.5);
+      const mx = bx + dir * len * 0.5 + (pseudo(seed * 7 + i) - 0.5) * 22;
+      const my = by + (ey - by) * 0.5;
+      for (const [w, style] of [[width * 1.1, 'rgba(255,214,10,.75)'], [width * 0.45, '#ffffff']]) {
+        ctx.beginPath();
+        ctx.moveTo(bx, by); ctx.lineTo(mx, my); ctx.lineTo(ex, ey);
+        ctx.lineWidth = w;
+        ctx.strokeStyle = style;
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+      }
+    }
   }
 }
 
@@ -318,12 +458,23 @@ function drawTerrain(ctx, G, x, y) {
     ctx.beginPath(); ctx.arc(cx, cy - 21, 10 * pulse, 0, Math.PI * 2);
     ctx.lineWidth = 2.5; ctx.strokeStyle = '#b8860b'; ctx.stroke();
     outlinedText(ctx, '⚡', cx, cy - 20, 15, '#ffffff');
-    // Crackle arcs.
+    // Crackle arcs, sometimes leaping a full tile to a neighbour.
     const frame = Math.floor(G.time * 9);
-    for (let i = 0; i < 2; i += 1) {
+    for (let i = 0; i < 3; i += 1) {
       const ang = pseudo(frame * 3 + x * 17 + i * 31) * Math.PI * 2;
-      drawBolt(ctx, cx, cy - 21, cx + Math.cos(ang) * 26, cy - 21 + Math.sin(ang) * 22, frame + i, 1.6);
+      const reach = pseudo(frame + x * 7 + i * 13) > 0.55 ? 58 : 27;
+      drawBolt(ctx, cx, cy - 21, cx + Math.cos(ang) * reach, cy - 21 + Math.sin(ang) * reach * 0.82, frame + i, 1.7);
     }
+    // Halo ring breathing around the orb.
+    ctx.save();
+    ctx.shadowColor = '#ffd60a'; ctx.shadowBlur = 14;
+    ctx.strokeStyle = 'rgba(255,228,94,.9)';
+    ctx.lineWidth = 2.4;
+    ctx.setLineDash([7, 6]);
+    ctx.lineDashOffset = -G.time * 30;
+    ctx.beginPath(); ctx.arc(cx, cy - 21, 17 + Math.sin(G.time * 6 + x) * 2.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
     text(ctx, 'ROD +8⚡', cx, py + TILE - 9, 10, '#7a4a00', 'center', 900);
   } else if (ch === 'G') {
     ctx.save();
@@ -357,12 +508,40 @@ export function drawUnit(ctx, unit, cx, cy, s = 1, time = 0, opts = {}) {
   ctx.ellipse(1.5, 26.5, 21, 6.5, 0, 0, Math.PI * 2);
   ctx.fillStyle = 'rgba(4,40,60,.5)';
   ctx.fill();
+  // Selected unit: vertical light pillar + rotating dashed ring.
+  if (opts.selected) {
+    const pillar = ctx.createLinearGradient(0, -150, 0, 26);
+    pillar.addColorStop(0, 'rgba(255,240,170,0)');
+    pillar.addColorStop(0.55, 'rgba(255,226,110,.4)');
+    pillar.addColorStop(1, 'rgba(255,214,10,.75)');
+    ctx.fillStyle = pillar;
+    ctx.beginPath();
+    ctx.moveTo(-13, 26); ctx.lineTo(-6, -150); ctx.lineTo(6, -150); ctx.lineTo(13, 26);
+    ctx.closePath(); ctx.fill();
+    ctx.save();
+    ctx.shadowColor = '#ffd60a'; ctx.shadowBlur = 20;
+    ctx.strokeStyle = '#ffe45e';
+    ctx.lineWidth = 3.5;
+    ctx.setLineDash([11, 8]);
+    ctx.lineDashOffset = -time * 42;
+    ctx.beginPath(); ctx.ellipse(0, 24, 31, 11, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+    // Rising spark motes inside the pillar.
+    ctx.fillStyle = '#fff3b0';
+    for (let i = 0; i < 6; i += 1) {
+      const my = 20 - ((time * 55 + i * 27) % 130);
+      const mx = Math.sin(time * 3 + i * 2.2) * 8;
+      ctx.beginPath(); ctx.arc(mx, my, 2.2, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  const auraPulse = 1 + Math.sin(time * 4.4 + unit.id * 1.3) * 0.09;
   ctx.save();
   ctx.shadowColor = unit.color;
-  ctx.shadowBlur = opts.selected ? 32 : 18;
+  ctx.shadowBlur = opts.selected ? 38 : 22 + Math.sin(time * 4.4 + unit.id) * 6;
   ctx.beginPath();
-  ctx.ellipse(0, 24, 25, 8.5, 0, 0, Math.PI * 2);
-  ctx.fillStyle = ally ? 'rgba(0,205,215,.8)' : 'rgba(235,30,105,.8)';
+  ctx.ellipse(0, 24, 25 * auraPulse, 8.5 * auraPulse, 0, 0, Math.PI * 2);
+  ctx.fillStyle = ally ? 'rgba(0,225,235,.85)' : 'rgba(255,30,115,.85)';
   ctx.fill();
   ctx.restore();
   ctx.beginPath();
@@ -639,40 +818,41 @@ export function drawUnit(ctx, unit, cx, cy, s = 1, time = 0, opts = {}) {
   if (unit.hexed > 0) outlinedText(ctx, '✦', 22, -28, 16, '#69f0ae');
   if (unit.buffDef > 0) outlinedText(ctx, '🛡', 22, -28, 14, '#ffffff');
   ctx.restore();
-  // HP bar + number (unscaled text for legibility).
-  if (!opts.noHp) {
-    const w = 56 * s;
-    const bx = cx - w / 2;
-    const by = cy + 29 * s;
-    rr(ctx, bx - 2.5, by - 2.5, w + 5, 17, 8);
-    ctx.fillStyle = 'rgba(6,32,48,.92)';
+  if (!opts.noHp) drawHpBar(ctx, unit, cx, cy + 29 * s, 56 * s);
+}
+
+// Thick segmented HP bar with the number, centred at (cx, topY).
+export function drawHpBar(ctx, unit, cx, topY, w = 56) {
+  const ally = unit.side === 'ally';
+  const bx = cx - w / 2;
+  const by = topY;
+  rr(ctx, bx - 2.5, by - 2.5, w + 5, 17, 8);
+  ctx.fillStyle = 'rgba(6,32,48,.92)';
+  ctx.fill();
+  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = '#f2b705';
+  ctx.stroke();
+  const frac = Math.max(0, unit.hp / unit.maxHp);
+  rr(ctx, bx, by, w, 12, 5);
+  ctx.fillStyle = '#1d3d4d';
+  ctx.fill();
+  if (frac > 0) {
+    const fw = Math.max(10, w * frac);
+    rr(ctx, bx, by, fw, 12, 5);
+    const g = ctx.createLinearGradient(bx, by, bx, by + 12);
+    const base = ally ? (frac > 0.35 ? '#00e676' : '#ffb300') : (frac > 0.35 ? '#ff2e7e' : '#ff9100');
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.35, base);
+    g.addColorStop(1, base);
+    ctx.fillStyle = g;
     ctx.fill();
-    ctx.lineWidth = 1.8;
-    ctx.strokeStyle = '#f2b705';
-    ctx.stroke();
-    const frac = Math.max(0, unit.hp / unit.maxHp);
-    rr(ctx, bx, by, w, 12, 5);
-    ctx.fillStyle = '#1d3d4d';
-    ctx.fill();
-    if (frac > 0) {
-      const fw = Math.max(10, w * frac);
-      rr(ctx, bx, by, fw, 12, 5);
-      const g = ctx.createLinearGradient(bx, by, bx, by + 12);
-      const base = ally ? (frac > 0.35 ? '#00e676' : '#ffb300') : (frac > 0.35 ? '#ff2e7e' : '#ff9100');
-      g.addColorStop(0, '#ffffff');
-      g.addColorStop(0.35, base);
-      g.addColorStop(1, base);
-      ctx.fillStyle = g;
-      ctx.fill();
-      // Segment ticks.
-      ctx.strokeStyle = 'rgba(6,32,48,.55)';
-      ctx.lineWidth = 1.6;
-      for (let i = 1; i < 5; i += 1) {
-        ctx.beginPath(); ctx.moveTo(bx + (w / 5) * i, by + 1); ctx.lineTo(bx + (w / 5) * i, by + 11); ctx.stroke();
-      }
+    ctx.strokeStyle = 'rgba(6,32,48,.55)';
+    ctx.lineWidth = 1.6;
+    for (let i = 1; i < 5; i += 1) {
+      ctx.beginPath(); ctx.moveTo(bx + (w / 5) * i, by + 1); ctx.lineTo(bx + (w / 5) * i, by + 11); ctx.stroke();
     }
-    outlinedText(ctx, `${unit.hp}`, cx, by + 6, 13.5, '#ffffff');
   }
+  outlinedText(ctx, `${unit.hp}`, cx, by + 6, 13.5, '#ffffff');
 }
 
 function drawChargeGauge(G, ctx, x, y) {
@@ -691,7 +871,15 @@ function drawChargeGauge(G, ctx, x, y) {
     outlinedText(ctx, '⚡', px, y + 10, 22, lit ? '#f59e0b' : partial ? '#fbbf24' : '#b9cdd2');
     ctx.restore();
   }
-  if (full) text(ctx, 'CALL THE STRIKE READY — press F', x, y + 34, 12, '#b8860b', 'center', 900);
+  if (full) {
+    // Crackling arcs jumping between the full pips.
+    const frame = Math.floor(G.time * 10);
+    for (let i = 0; i < 4; i += 1) {
+      const from = Math.floor(pseudo(frame * 3 + i * 17) * 9);
+      drawBolt(ctx, x - 148 + from * 31, y + 6, x - 148 + (from + 1) * 31, y + 14, frame + i, 1.5);
+    }
+    text(ctx, '⚡ CALL THE STRIKE READY — press F ⚡', x, y + 36, 12.5, '#b8860b', 'center', 900);
+  }
 }
 
 function drawTurnOrder(G, ctx) {
@@ -783,16 +971,33 @@ function overlayTile(ctx, x, y, fill, stroke, inset = 2) {
   if (stroke) { ctx.lineWidth = 2.5; ctx.strokeStyle = stroke; ctx.stroke(); }
 }
 
-export function drawBattle(G, ctx) {
+export function drawBattle(G, ctx, opts = {}) {
   const B = G.battle;
-  skyBackground(ctx, G.time, B.charge / 100);
+  const board3d = !!opts.board3d;
+  const project = opts.project || null;
+  if (!board3d) skyBackground(ctx, G.time, B.charge / 100);
   ctx.save();
-  if (G.shake > 0) {
+  if (G.shake > 0 && !board3d) {
     ctx.translate((pseudo(Math.floor(G.time * 60)) - 0.5) * G.shake, (pseudo(Math.floor(G.time * 60) + 9) - 0.5) * G.shake);
   }
   // ---- Top strip: objective + charge + phase ----
-  panel(ctx, 16, 8, 330, 50);
-  outlinedText(ctx, 'THUNDERHEAD ⚡', 30, 24, 21, '#0e7c86', 'left');
+  panel(ctx, 16, 8, 330, 50, '#fff8e1');
+  // Poster logo: gradient letters, thick ink outline, gold bolt.
+  ctx.save();
+  ctx.font = '900 27px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#083b4c';
+  ctx.strokeText('THUNDERHEAD', 28, 23);
+  const logoGrad = ctx.createLinearGradient(28, 8, 28, 38);
+  logoGrad.addColorStop(0, '#7df9ff');
+  logoGrad.addColorStop(0.5, '#00b8d9');
+  logoGrad.addColorStop(1, '#0077b6');
+  ctx.fillStyle = logoGrad;
+  ctx.fillText('THUNDERHEAD', 28, 23);
+  ctx.restore();
+  outlinedText(ctx, '⚡', 322, 23, 30, '#ffd60a');
   const alliesAlive = B.units.filter((u) => u.side === 'ally' && u.hp > 0).length;
   text(ctx, `${objectiveText(B.mission, B)} · TURN ${B.turn} · ALLIES ${alliesAlive}/6`, 30, 46, 12.5, PALETTE.ink, 'left', 900);
   drawChargeGauge(G, ctx, 548, 33);
@@ -801,6 +1006,9 @@ export function drawBattle(G, ctx) {
   text(ctx, `${B.mission.name} · seed ${B.seedLabel}`, 1122, 46, 12.5, PALETTE.muted, 'center', 800);
   drawTurnOrder(G, ctx);
 
+  const selected = B.units.find((u) => u.id === G.selectedId && u.hp > 0) || null;
+  const incoming = incomingDamage(B);
+  if (!board3d) {
   // ---- Board frame ----
   ctx.save();
   ctx.shadowColor = 'rgba(0,70,100,.55)';
@@ -818,7 +1026,6 @@ export function drawBattle(G, ctx) {
   for (let y = 0; y < ROWS; y += 1) for (let x = 0; x < COLS; x += 1) drawTerrain(ctx, G, x, y);
   drawCore(G, ctx);
 
-  const selected = B.units.find((u) => u.id === G.selectedId && u.hp > 0) || null;
   const pulse = 0.5 + Math.sin(G.time * 5) * 0.16;
 
   // Threat overlay.
@@ -915,16 +1122,37 @@ export function drawBattle(G, ctx) {
     ctx.strokeRect(px + 5, py + 5, TILE - 10, TILE - 10);
   }
 
+  } // end flat board (the 3D renderer draws deck, ranges and figures)
+
   // ---- Units (sorted so lower rows overlap upper) ----
-  const incoming = incomingDamage(B);
   const sorted = B.units.filter((u) => u.hp > 0).slice().sort((a, b) => a.py - b.py);
   for (const unit of sorted) {
-    const [cx, cy] = tileCenter(unit.px, unit.py);
     const scale = unit.boss ? 1.5 : unit.cls === 'brute' ? 1.34 : 1.26;
-    drawUnit(ctx, unit, cx, cy - 4, scale, G.time, {
-      selected: G.selectedId === unit.id || G.actingId === unit.id,
-      dim: unit.side === 'ally' && unit.acted && B.phase === 'player',
-    });
+    let cx;
+    let cy;
+    let tagY;
+    if (board3d && project) {
+      const base = tileAt(B, Math.round(unit.px), Math.round(unit.py)) === 'H' ? 0.46 : 0;
+      [cx, cy] = project(unit.px, unit.py, base);
+      const headY = project(unit.px, unit.py, base + 1.5 * (unit.boss ? 1.78 : unit.cls === 'brute' ? 1.42 : 1.24))[1];
+      tagY = headY - 26;
+      // Class badge chip + HP bar pinned to the 3D figure.
+      rr(ctx, cx - 34, headY - 4, 24, 17, 5);
+      ctx.fillStyle = unit.side === 'ally' ? '#0e7c86' : '#8e1040';
+      ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+      text(ctx, unit.icon, cx - 22, headY + 5, 11, '#ffffff', 'center', 900);
+      if (unit.hexed > 0) outlinedText(ctx, '✦', cx + 26, headY + 4, 17, '#69f0ae');
+      if (unit.buffDef > 0) outlinedText(ctx, '🛡', cx + 26, headY + 4, 15, '#ffffff');
+      drawHpBar(ctx, unit, cx, cy + 9, unit.boss ? 74 : 58);
+    } else {
+      [cx, cy] = tileCenter(unit.px, unit.py);
+      tagY = cy - 66;
+      drawUnit(ctx, unit, cx, cy - 4, scale, G.time, {
+        selected: G.selectedId === unit.id || G.actingId === unit.id,
+        dim: unit.side === 'ally' && unit.acted && B.phase === 'player',
+      });
+    }
     // LETHAL tag: honest forecast from the selected ally.
     if (selected && unit.side === 'enemy' && B.phase === 'player' && !selected.acted) {
       const d = manhattan(selected.x, selected.y, unit.x, unit.y);
@@ -936,13 +1164,13 @@ export function drawBattle(G, ctx) {
           ctx.save();
           ctx.shadowColor = '#ff1744';
           ctx.shadowBlur = 14 + Math.sin(G.time * 7) * 5;
-          rr(ctx, cx - w / 2, cy - 66, w, 21, 10);
+          rr(ctx, cx - w / 2, tagY, w, 21, 10);
           ctx.fillStyle = '#e8002d';
           ctx.fill();
           ctx.restore();
-          rr(ctx, cx - w / 2, cy - 66, w, 21, 10);
+          rr(ctx, cx - w / 2, tagY, w, 21, 10);
           ctx.lineWidth = 2.2; ctx.strokeStyle = '#ffffff'; ctx.stroke();
-          text(ctx, label, cx, cy - 55, 13, '#ffffff', 'center', 900);
+          text(ctx, label, cx, tagY + 11, 13, '#ffffff', 'center', 900);
         }
       }
     }
@@ -952,26 +1180,41 @@ export function drawBattle(G, ctx) {
       if (inc.dmg > 0 && G.threat) {
         const label = `IN ${inc.dmg} → ${Math.max(0, unit.hp - inc.dmg)} HP`;
         const w = 104;
-        rr(ctx, cx - w / 2, cy - 68, w, 20, 9);
+        rr(ctx, cx - w / 2, tagY - 2, w, 20, 9);
         ctx.fillStyle = 'rgba(142,16,64,.94)';
         ctx.fill();
         ctx.lineWidth = 2; ctx.strokeStyle = '#ffd60a'; ctx.stroke();
-        text(ctx, label, cx, cy - 57.5, 11.5, '#ffffff', 'center', 900);
+        text(ctx, label, cx, tagY + 8.5, 11.5, '#ffffff', 'center', 900);
       }
     }
     if (unit.boss) {
       const w = 150;
-      rr(ctx, cx - w / 2 - 2, cy - 92, w + 4, 18, 8);
+      const bossY = Math.max(tagY - 26, 96);
+      rr(ctx, cx - w / 2 - 2, bossY, w + 4, 18, 8);
       ctx.fillStyle = 'rgba(60,0,20,.9)';
       ctx.fill();
-      rr(ctx, cx - w / 2, cy - 90, w * Math.max(0, unit.hp / unit.maxHp), 14, 7);
+      rr(ctx, cx - w / 2, bossY + 2, w * Math.max(0, unit.hp / unit.maxHp), 14, 7);
       ctx.fillStyle = '#ff1744';
       ctx.fill();
-      outlinedText(ctx, `CAPTAIN VEX ${unit.hp}/${unit.maxHp}`, cx, cy - 82.5, 12.5, '#ffffff');
+      outlinedText(ctx, `CAPTAIN VEX ${unit.hp}/${unit.maxHp}`, cx, bossY + 9.5, 12.5, '#ffffff');
     }
   }
 
-  drawEffects(G, ctx);
+  if (board3d && project && B.core) {
+    const xs = B.core.tiles.map((t) => t[0]);
+    const ys = B.core.tiles.map((t) => t[1]);
+    const [coreX, coreY] = project((Math.min(...xs) + Math.max(...xs)) / 2,
+      (Math.min(...ys) + Math.max(...ys)) / 2, 0.1);
+    const w = 116;
+    rr(ctx, coreX - w / 2 - 2, coreY + 8, w + 4, 19, 7);
+    ctx.fillStyle = 'rgba(10,40,55,.9)';
+    ctx.fill();
+    rr(ctx, coreX - w / 2, coreY + 10, w * Math.max(0, B.core.hp / B.core.maxHp), 15, 6);
+    ctx.fillStyle = '#00e5ff';
+    ctx.fill();
+    outlinedText(ctx, `CORE ${B.core.hp}/${B.core.maxHp}`, coreX, coreY + 18, 12.5, '#ffffff');
+  }
+  drawEffects(G, ctx, board3d, project);
   drawSidePanel(G, ctx, selected, incoming);
 
   // Bottom hint strip.
@@ -994,15 +1237,96 @@ export function drawBattle(G, ctx) {
   }
   ctx.restore();
   if (G.flash > 0) {
-    ctx.fillStyle = `rgba(255,255,240,${Math.min(0.85, G.flash)})`;
+    ctx.fillStyle = `rgba(255,255,240,${Math.min(0.85, G.flash) * (board3d ? 0.4 : 1)})`;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   }
 }
 
-function drawEffects(G, ctx) {
+function drawEffects(G, ctx, board3d = false, project = null) {
+  if (board3d) {
+    for (const f of G.floaters) {
+      const age = G.time - f.at;
+      if (age > 1.25) continue;
+      const tx = (f.x - BOARD_X) / TILE - 0.5;
+      const ty = (f.y - BOARD_Y) / TILE - 0.5;
+      const [fx, fy] = project(tx, ty, 1.15);
+      const scale = age < 0.13 ? 0.5 + (age / 0.13) * 0.95 : 1.45 - Math.min(0.3, (age - 0.13) * 0.55);
+      ctx.save();
+      ctx.globalAlpha = age > 0.95 ? Math.max(0, 1 - (age - 0.95) / 0.3) : 1;
+      ctx.translate(fx, fy - age * 46);
+      ctx.rotate(Math.sin(f.x * 0.37) * 0.045);
+      ctx.shadowColor = f.color;
+      ctx.shadowBlur = 18;
+      outlinedText(ctx, f.text, 0, 0, f.size * scale, f.color);
+      ctx.restore();
+    }
+    return;
+  }
+  // Glowing craters left by lightning strikes, cooling over ~6s.
+  for (const crater of G.craters || []) {
+    const age = G.time - crater.at;
+    if (age > 6) continue;
+    const [cx, cy] = tileCenter(crater.x, crater.y);
+    const heat = Math.max(0, 1 - age / 6);
+    ctx.save();
+    ctx.shadowColor = '#ff9100';
+    ctx.shadowBlur = 26 * heat + 6;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 12, 40, 17, 0, 0, Math.PI * 2);
+    const g = ctx.createRadialGradient(cx, cy + 12, 2, cx, cy + 12, 42);
+    g.addColorStop(0, `rgba(255,246,180,${0.95 * heat + 0.15})`);
+    g.addColorStop(0.45, `rgba(255,145,0,${0.85 * heat + 0.1})`);
+    g.addColorStop(1, 'rgba(120,40,0,0)');
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.restore();
+    // Ember sparks drifting up from the crater.
+    ctx.fillStyle = '#ffca28';
+    for (let i = 0; i < 5; i += 1) {
+      const rise = (G.time * 34 + i * 23 + crater.x * 7) % 64;
+      ctx.globalAlpha = heat * (1 - rise / 64);
+      ctx.beginPath();
+      ctx.arc(cx + Math.sin(G.time * 2.4 + i * 2.1) * 22, cy + 8 - rise, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
   for (const bolt of G.bolts) {
     const age = G.time - bolt.at;
-    if (age < 0.45) drawBolt(ctx, bolt.x1, bolt.y1, bolt.x2, bolt.y2, bolt.seed + Math.floor(age * 24), bolt.width || 5);
+    if (age < 0.45) {
+      // Impact flash disc where the bolt lands.
+      const a = 1 - age / 0.45;
+      ctx.save();
+      ctx.shadowColor = '#ffe45e';
+      ctx.shadowBlur = 44 * a;
+      ctx.beginPath();
+      ctx.arc(bolt.x2, bolt.y2, 30 * a + 8, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,248,190,${0.85 * a})`;
+      ctx.fill();
+      ctx.restore();
+      drawBolt(ctx, bolt.x1, bolt.y1, bolt.x2, bolt.y2, bolt.seed + Math.floor(age * 24), bolt.width || 5);
+    }
+  }
+  // Expanding shockwave rings from hits, crits and strikes.
+  for (const ring of G.rings || []) {
+    const age = G.time - ring.at;
+    if (age > ring.life) continue;
+    const t = age / ring.life;
+    ctx.save();
+    ctx.globalAlpha = (1 - t) * 0.95;
+    ctx.shadowColor = ring.color;
+    ctx.shadowBlur = 16;
+    ctx.strokeStyle = ring.color;
+    ctx.lineWidth = 6 * (1 - t) + 1.5;
+    ctx.beginPath();
+    ctx.ellipse(ring.x, ring.y, 12 + t * ring.maxR, (12 + t * ring.maxR) * 0.42, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.2 * (1 - t) + 0.6;
+    ctx.beginPath();
+    ctx.ellipse(ring.x, ring.y, 8 + t * ring.maxR * 0.82, (8 + t * ring.maxR * 0.82) * 0.42, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
   for (const p of G.particles) {
     const age = G.time - p.at;
@@ -1010,6 +1334,8 @@ function drawEffects(G, ctx) {
     const t = age / p.life;
     ctx.save();
     ctx.globalAlpha = 1 - t;
+    ctx.shadowColor = p.color;
+    ctx.shadowBlur = 8;
     ctx.beginPath();
     ctx.arc(p.x + p.vx * age, p.y + p.vy * age + 160 * age * age, p.r * (1 - t * 0.5), 0, Math.PI * 2);
     ctx.fillStyle = p.color;
@@ -1020,10 +1346,15 @@ function drawEffects(G, ctx) {
     const age = G.time - f.at;
     if (age > 1.25) continue;
     const rise = age * 52;
-    const scale = age < 0.14 ? 0.6 + (age / 0.14) * 0.55 : 1.15 - Math.max(0, age - 0.14) * 0.12;
+    // Hard scale-pop on entry, then settle.
+    const scale = age < 0.13 ? 0.5 + (age / 0.13) * 0.95 : 1.45 - Math.min(0.3, (age - 0.13) * 0.55);
     ctx.save();
     ctx.globalAlpha = age > 0.95 ? Math.max(0, 1 - (age - 0.95) / 0.3) : 1;
-    outlinedText(ctx, f.text, f.x, f.y - rise, f.size * scale, f.color);
+    ctx.translate(f.x, f.y - rise);
+    ctx.rotate(Math.sin(f.x * 0.37) * 0.045);
+    ctx.shadowColor = f.color;
+    ctx.shadowBlur = 18;
+    outlinedText(ctx, f.text, 0, 0, f.size * scale, f.color);
     ctx.restore();
   }
 }

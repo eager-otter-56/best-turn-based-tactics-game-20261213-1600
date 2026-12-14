@@ -40,8 +40,23 @@ export function drawTitle(G, ctx) {
     const frame = Math.floor(G.time * 7);
     drawBolt(ctx, rx, 282, rx + (rx < 640 ? 90 : -90), 200, frame + rx, 2.6);
   }
-  outlinedText(ctx, '⚡ THUNDERHEAD ⚡', VIEW_W / 2, 118, 96, '#ffffff');
-  outlinedText(ctx, 'THUNDERHEAD', VIEW_W / 2, 118, 96, 'rgba(0,0,0,0)');
+ctx.save();
+  ctx.shadowColor = '#ffd60a';
+  ctx.shadowBlur = 38;
+  ctx.font = '900 104px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 15;
+  ctx.strokeStyle = '#083b4c';
+  ctx.strokeText('⚡ THUNDERHEAD ⚡', VIEW_W / 2, 118);
+  const titleGrad = ctx.createLinearGradient(0, 62, 0, 174);
+  titleGrad.addColorStop(0, '#ffffff');
+  titleGrad.addColorStop(0.45, '#a8f4ff');
+  titleGrad.addColorStop(0.75, '#ffd60a');
+  titleGrad.addColorStop(1, '#ff9100');
+  ctx.fillStyle = titleGrad;
+  ctx.fillText('⚡ THUNDERHEAD ⚡', VIEW_W / 2, 118);
+  ctx.restore();
   text(ctx, 'TURN-BASED TACTICS ON A BREAKING SKY-FORTRESS', VIEW_W / 2, 182, 24, '#083b4c', 'center', 900);
   panel(ctx, 290, 206, 700, 52, '#fff3b0');
   text(ctx, '6 heroes · 8 missions · damage forecasts · CALL THE STRIKE ⚡', VIEW_W / 2, 232, 19, PALETTE.ink, 'center', 900);
@@ -51,7 +66,7 @@ export function drawTitle(G, ctx) {
     const x = 250 + i * 156;
     drawUnit(ctx, unit, x, 452 + (i % 2) * 14, 1.5, G.time, { noHp: true });
     outlinedText(ctx, member.name, x, 522 + (i % 2) * 14, 19, '#ffffff');
-    text(ctx, ALLY_CLASSES[member.cls].title, x, 544 + (i % 2) * 14, 13.5, '#b2ffff', 'center', 900);
+    outlinedText(ctx, ALLY_CLASSES[member.cls].title, x, 544 + (i % 2) * 14, 14, '#b2ffff');
   });
   button(G, ctx, 250, 592, 240, 58, '⚔ CAMPAIGN', 'campaign', { hot: true, size: 21 });
   button(G, ctx, 520, 592, 240, 58, '🎲 SKIRMISH', 'skirmish', { size: 21 });
@@ -220,10 +235,40 @@ export function drawResult(G, ctx) {
   ctx.closePath(); ctx.fill();
   ctx.strokeStyle = '#f2b705'; ctx.lineWidth = 5;
   ctx.beginPath(); ctx.moveTo(0, 648); ctx.lineTo(1280, 618); ctx.stroke();
+  // Fireworks bursting over the deck on a win (phase-locked to G.time).
+  if (R.won) {
+    const fwColors = ['#ffd60a', '#ff2e7e', '#00e5ff', '#69f0ae', '#ff9100', '#c77dff'];
+    for (let burstI = 0; burstI < 7; burstI += 1) {
+      const cycleT = (G.time * 0.55 + burstI * 0.37) % 1;
+      const fx = 110 + ((burstI * 197) % 1060);
+      const fy = 70 + ((burstI * 83) % 240);
+      const radius = 14 + cycleT * 92;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - cycleT) * 0.95;
+      ctx.shadowColor = fwColors[burstI % fwColors.length];
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = fwColors[burstI % fwColors.length];
+      for (let i = 0; i < 22; i += 1) {
+        const ang = (i / 22) * Math.PI * 2 + burstI;
+        const px = fx + Math.cos(ang) * radius;
+        const py = fy + Math.sin(ang) * radius + cycleT * cycleT * 46;
+        ctx.beginPath(); ctx.arc(px, py, 3.6 - cycleT * 1.8, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.beginPath(); ctx.arc(fx, fy, 5 - cycleT * 3, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff'; ctx.fill();
+      ctx.restore();
+    }
+    // Lightning bolts framing the VICTORY headline.
+    const frame = Math.floor(G.time * 6);
+    drawBolt(ctx, 150, -6, 238, 128, frame + 3, 4);
+    drawBolt(ctx, 1130, -6, 1042, 128, frame + 9, 4);
+    drawBolt(ctx, 66, 40, 150, 190, frame + 15, 2.6);
+    drawBolt(ctx, 1214, 40, 1130, 190, frame + 21, 2.6);
+  }
   // Confetti sparks on a win.
   if (R.won) {
     const colors = ['#ffd60a', '#ff2e7e', '#00e5ff', '#69f0ae', '#ffffff'];
-    for (let i = 0; i < 90; i += 1) {
+    for (let i = 0; i < 170; i += 1) {
       const px = ((i * 173 + G.time * (30 + (i % 5) * 14)) % 1320) - 20;
       const py = ((i * 97 + G.time * (46 + (i % 7) * 11)) % 620);
       ctx.save();
@@ -234,7 +279,10 @@ export function drawResult(G, ctx) {
       ctx.restore();
     }
   }
-  outlinedText(ctx, R.won ? '⚡ VICTORY ⚡' : 'THE DECK FALLS', VIEW_W / 2, 74, 92, R.won ? '#ffffff' : '#ff8a9e');
+  ctx.save();
+  if (R.won) { ctx.shadowColor = '#ffd60a'; ctx.shadowBlur = 34; }
+  outlinedText(ctx, R.won ? '⚡ VICTORY ⚡' : 'THE DECK FALLS', VIEW_W / 2, 74, 104, R.won ? '#ffffff' : '#ff8a9e');
+  ctx.restore();
   panel(ctx, 290, 118, 700, 42, '#fff3b0');
   text(ctx, R.subtitle, VIEW_W / 2, 140, R.subtitle.length > 58 ? 15 : 17.5, PALETTE.ink, 'center', 900);
   // Three big stars with captions.

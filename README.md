@@ -12,8 +12,10 @@ boarders, while lightning rods charge the one weapon that can end a fight:
 ## How to play
 
 Open `game/index.html` in a desktop browser (or serve `game/` statically).
-No network, no build step, no assets — every sprite is canvas-drawn and every
-sound is WebAudio-synthesised.
+No network, no build step, no assets — the battle deck is real-time 3D
+(hand-written WebGL, no library: extruded porcelain tiles, low-poly units,
+cloud sea below), the interface is canvas-drawn, and every sound is
+WebAudio-synthesised. Without WebGL it falls back to a flat 2D board.
 
 - Click an ally: **blue tiles** are its move (path and step cost previewed),
   **red tiles** are its weapon range.

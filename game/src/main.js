@@ -13,6 +13,7 @@ import { drawCampaign, drawHelp, drawResult, drawTitle, drawUpgrade } from './sc
 import { attachInput, tileAtPoint } from './input.js';
 import { isMuted, setMuted, sfx } from './audio.js';
 import { stageShot } from './shots.js';
+import { Board3D } from './render3d.js';
 
 const SAVE_KEY = 'thunderhead-save-v1';
 
@@ -29,7 +30,7 @@ export const G = {
   mouse: { x: -99, y: -99 }, hover: null, cursor: { x: 5, y: 4 },
   selectedId: null, forecastId: null, hoverUnitId: null, actingId: null,
   mode: 'normal', threat: false, undo: null, animating: false,
-  floaters: [], particles: [], bolts: [], shake: 0, flash: 0, banner: null,
+  floaters: [], particles: [], bolts: [], rings: [], craters: [], shake: 0, flash: 0, banner: null,
   time: 0, speed: 1, muted: false, help: false, campaignSel: 1,
   upgradeChoices: [], result: null, pendingUpgrade: false, afterUpgrade: 'campaign',
   shotMode: false, frozenTime: null,
@@ -60,18 +61,47 @@ export function floater(unit, textValue, color = '#ffffff', size = 30) {
 }
 export function burst(unit, color, count = 16) {
   const [cx, cy] = tileCenter(unit.px, unit.py);
+  // Shockwave ring + white-hot core flash on every burst.
+  G.rings.push({ x: cx, y: cy + 14, color, at: G.time, life: 0.5, maxR: 34 + count * 1.7 });
+  for (let i = 0; i < 7; i += 1) {
+    const ang = Math.random() * Math.PI * 2;
+    const speed = 26 + Math.random() * 60;
+    G.particles.push({
+      x: cx, y: cy - 8, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed - 46,
+      r: 3.6 + Math.random() * 3.4, color: '#ffffff', at: G.time, life: 0.3 + Math.random() * 0.22,
+    });
+  }
   for (let i = 0; i < count; i += 1) {
     const ang = (i / count) * Math.PI * 2 + Math.random() * 0.5;
     const speed = 60 + Math.random() * 150;
     G.particles.push({
       x: cx, y: cy - 8, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed - 70,
-      r: 2.5 + Math.random() * 3.5, color, at: G.time, life: 0.55 + Math.random() * 0.35,
+      r: 3 + Math.random() * 4.2, color, at: G.time, life: 0.6 + Math.random() * 0.45,
     });
   }
 }
 export function boltTo(x, y, width = 6) {
   const [cx, cy] = tileCenter(x, y);
   G.bolts.push({ x1: cx + 70, y1: 30, x2: cx, y2: cy, seed: Math.floor(Math.random() * 999), at: G.time, width });
+}
+
+// A lightning impact: glowing crater, debris fountain, double shockwave.
+export function strikeImpact(x, y, big = false) {
+  const [cx, cy] = tileCenter(x, y);
+  G.craters.push({ x, y, at: G.time });
+  G.rings.push({ x: cx, y: cy + 14, color: '#ffd60a', at: G.time, life: 0.65, maxR: big ? 128 : 84 });
+  G.rings.push({ x: cx, y: cy + 14, color: '#ff9100', at: G.time + 0.09, life: 0.6, maxR: big ? 96 : 62 });
+  const debris = big ? 46 : 28;
+  for (let i = 0; i < debris; i += 1) {
+    const ang = (i / debris) * Math.PI * 2 + Math.random() * 0.4;
+    const speed = 90 + Math.random() * 230;
+    G.particles.push({
+      x: cx, y: cy + 8, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed * 0.55 - 190,
+      r: 2.6 + Math.random() * 4.4,
+      color: ['#ffd60a', '#ff9100', '#ffffff', '#8a6a4a'][i % 4],
+      at: G.time, life: 0.7 + Math.random() * 0.6,
+    });
+  }
 }
 
 function banner(textValue, color = '#fff3b0', textColor = '#0e7c86') {
@@ -97,7 +127,7 @@ export function startBattle(mission, opts = {}) {
   G.mode = 'normal';
   G.undo = null;
   G.threat = false;
-  G.floaters = []; G.particles = []; G.bolts = [];
+  G.floaters = []; G.particles = []; G.bolts = []; G.rings = []; G.craters = [];
   log(`⚡ ${mission.name}: ${mission.briefing}`);
   log(`Objective: ${objectiveText(mission, G.battle)}`);
   const first = units.find((u) => u.side === 'ally');
@@ -173,15 +203,16 @@ function presentEvents(events, source) {
       sfx.miss();
       log(`${source ? source.name : '?'} → ${unit.name}: ${event.text} (${event.fc ? event.fc.hit : '?'}% HIT)`);
     } else if (event.type === 'crit') {
-      floater(unit, event.text, '#ffd60a', 46);
-      burst(unit, '#ffd60a', 26);
-      G.shake = Math.max(G.shake, 9);
+      floater(unit, event.text, '#ffd60a', 58);
+      burst(unit, '#ffd60a', 38);
+      G.shake = Math.max(G.shake, 12);
+      G.flash = Math.max(G.flash, 0.22);
       sfx.crit();
       log(`💥 CRIT! ${source.name} → ${unit.name}: ${event.dmg} DMG · HP ${unit.hp}/${unit.maxHp}`);
     } else if (event.type === 'hit') {
-      floater(unit, event.text, event.counter ? '#ff8a9e' : '#ffffff', 34);
-      burst(unit, unit.side === 'ally' ? '#ff8a9e' : '#ffe45e', 14);
-      G.shake = Math.max(G.shake, 5);
+      floater(unit, event.text, event.counter ? '#ff8a9e' : '#ffffff', 40);
+      burst(unit, unit.side === 'ally' ? '#ff8a9e' : '#ffe45e', 20);
+      G.shake = Math.max(G.shake, 7);
       sfx.hit();
       log(`${event.counter ? '↩ Counter: ' : ''}${source ? source.name : '⚡'} → ${unit.name}: ${event.dmg} DMG · HP ${unit.hp}/${unit.maxHp}`);
     } else if (event.type === 'heal') {
@@ -208,6 +239,13 @@ async function animatePath(unit, path) {
     for (let i = 1; i <= frames; i += 1) {
       unit.px = fromX + ((step.x - fromX) * i) / frames;
       unit.py = fromY + ((step.y - fromY) * i) / frames - Math.sin((i / frames) * Math.PI) * 0.12;
+      // Glowing motion trail in the unit's colour.
+      const [tx, ty] = tileCenter(unit.px, unit.py);
+      G.particles.push({
+        x: tx + (Math.random() - 0.5) * 16, y: ty + 16 + (Math.random() - 0.5) * 8,
+        vx: (fromX - step.x) * 46, vy: -24 - Math.random() * 30,
+        r: 3.4 + Math.random() * 3, color: unit.color, at: G.time, life: 0.42,
+      });
       await sleep(16);
     }
     unit.px = step.x;
@@ -333,6 +371,7 @@ async function playerAbility(unit, tile, target) {
   if (unit.cls === 'stormcaller' && tile) {
     setCooldown();
     boltTo(tile.x, tile.y, 7);
+    strikeImpact(tile.x, tile.y);
     G.flash = 0.55;
     G.shake = 10;
     sfx.lightning();
@@ -368,9 +407,12 @@ async function callStrike(tile) {
   G.mode = 'normal';
   B.charge = 0;
   B.stats.strikes += 1;
-  boltTo(tile.x, tile.y, 10);
+  boltTo(tile.x, tile.y, 11);
   boltTo(tile.x - 1, tile.y, 5);
   boltTo(tile.x + 1, tile.y, 5);
+  boltTo(tile.x, tile.y - 1, 5);
+  boltTo(tile.x, tile.y + 1, 5);
+  strikeImpact(tile.x, tile.y, true);
   G.flash = 0.9;
   G.shake = 16;
   banner('⚡ CALL THE STRIKE ⚡', '#fff3b0', '#b8860b');
@@ -412,6 +454,7 @@ async function enemyPhase() {
       if (bestTile && bestCount >= 2) {
         banner('⚡ VEX: STORM VOLLEY', '#ffe0ec', '#c21807');
         boltTo(bestTile.x, bestTile.y, 8);
+        strikeImpact(bestTile.x, bestTile.y);
         G.flash = 0.6;
         G.shake = 12;
         sfx.lightning();
@@ -694,16 +737,20 @@ function updateHoverUnit() {
 function boot() {
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
+  const glCanvas = document.getElementById('gl');
+  const board3d = glCanvas ? new Board3D(glCanvas) : null;
+  const use3d = () => !!(board3d && board3d.ok && G.screen === 'battle' && G.battle);
+  const pickTile = (point) => (use3d() ? board3d.pick(point) : tileAtPoint(point));
   const params = new URLSearchParams(location.search);
   const shot = params.get('shot');
   if (shot) {
     G.shotMode = true;
-    stageShot(shot, G, { startBattle, floater, floaterAt, burst, boltTo, log, banner });
+    stageShot(shot, G, { startBattle, floater, floaterAt, burst, boltTo, strikeImpact, log, banner });
   }
   attachInput(canvas, {
     onMove: (point) => {
       G.mouse = point;
-      G.hover = tileAtPoint(point);
+      G.hover = pickTile(point);
       if (G.hover) G.cursor = G.hover;
       updateHoverUnit();
     },
@@ -716,7 +763,7 @@ function boot() {
           return;
         }
       }
-      const tile = tileAtPoint(point);
+      const tile = pickTile(point);
       if (tile) onTileClick(tile);
     },
     onKey,
@@ -734,12 +781,18 @@ function boot() {
     G.floaters = G.floaters.filter((f) => G.time - f.at < 1.3);
     G.particles = G.particles.filter((p) => G.time - p.at < p.life + 0.05);
     G.bolts = G.bolts.filter((b) => G.time - b.at < 0.5);
+    G.rings = G.rings.filter((r) => G.time - r.at < r.life + 0.05);
+    G.craters = G.craters.filter((c) => G.time - c.at < 6.2);
     G.buttons = [];
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (glCanvas) glCanvas.style.display = use3d() ? 'block' : 'none';
     if (G.screen === 'title') drawTitle(G, ctx);
     else if (G.screen === 'campaign') drawCampaign(G, ctx);
     else if (G.screen === 'upgrade') drawUpgrade(G, ctx);
     else if (G.screen === 'result') drawResult(G, ctx);
-    else drawBattle(G, ctx);
+    else if (use3d() && board3d.draw(G)) {
+      drawBattle(G, ctx, { board3d: true, project: (tx, ty, h) => board3d.projectTile(tx, ty, h) });
+    } else drawBattle(G, ctx);
     if (G.help) drawHelp(G, ctx);
     requestAnimationFrame(frame);
   };

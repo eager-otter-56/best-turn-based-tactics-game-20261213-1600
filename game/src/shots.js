@@ -61,11 +61,20 @@ function coverScene(G, api) {
     '⚔ Ivo → Rusher: 11 DMG · 86% HIT · HP 9→0',
     '☠ LETHAL — no counterattack. Strike!',
   ];
-  api.floater(brute, 'CRIT 21', '#ffd60a', 44);
-  api.burst(brute, '#ffd60a', 26);
-  api.boltTo(4, 3, 6);
+  // Poster moment: the strike lands on the enemy cluster — full-height
+  // branching bolt, crater, shockwave, debris, huge CRIT, frozen flash.
+  api.floaterAt(248, 258, 'CRIT 21', '#ffd60a', 56);
+  api.burst(brute, '#ffd60a', 38);
+  api.burst(rusher, '#ff9100', 22);
+  api.boltTo(4, 3, 11);
+  api.boltTo(6, 3, 6);
+  api.boltTo(5, 1, 5);
+  api.strikeImpact(4, 3, true);
+  G.flash = 0.18;
   for (const p of G.particles) p.at = G.time - 0.12;
   for (const b of G.bolts) b.at = G.time - 0.05;
+  for (const r of G.rings) r.at = G.time - 0.14;
+  for (const c of G.craters) c.at = G.time - 0.3;
   for (const f of G.floaters) f.at = G.time - 0.18;
 }
 
@@ -177,10 +186,17 @@ function bossScene(G, api) {
     '⚡ CALL THE STRIKE: 18 DMG in the gold 3×3',
     'Vex 34 HP — strike, then finish her!',
   ];
-  api.boltTo(5, 1, 8);
-  api.burst(vex, '#ffd60a', 22);
+  api.floaterAt(252, 146, 'STRIKE 18', '#ffd60a', 48);
+  api.boltTo(5, 1, 11);
+  api.boltTo(4, 3, 6);
+  api.boltTo(7, 3, 6);
+  api.burst(vex, '#ffd60a', 34);
+  api.strikeImpact(5, 1, true);
+  G.flash = 0.16;
   for (const p of G.particles) p.at = G.time - 0.12;
   for (const b of G.bolts) b.at = G.time - 0.04;
+  for (const r of G.rings) r.at = G.time - 0.14;
+  for (const c of G.craters) c.at = G.time - 0.3;
   for (const f of G.floaters) f.at = G.time - 0.2;
 }
 
