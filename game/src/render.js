@@ -23,39 +23,22 @@ export function rr(ctx, x, y, w, h, r) {
 
 // Bright interior, deep navy-teal contrast frame with gold trim: the frame
 // gives the polish rivals get from dark UI without darkening the game.
+// Flat slate panel, one hairline border. Yellow is reserved for storm
+// energy (charge, strike, forecast accents, crits) — chrome stays quiet
+// so the forecast and the board carry the hierarchy.
 export function panel(ctx, x, y, w, h, fill = PALETTE.panel) {
   ctx.save();
-  ctx.shadowColor = 'rgba(4,40,60,.55)';
-  ctx.shadowBlur = 16;
-  ctx.shadowOffsetY = 5;
-  rr(ctx, x - 3, y - 3, w + 6, h + 6, 17);
-  const frame = ctx.createLinearGradient(x, y - 3, x, y + h + 3);
-  frame.addColorStop(0, '#155e75');
-  frame.addColorStop(0.5, '#0b3548');
-  frame.addColorStop(1, '#082a3a');
-  ctx.fillStyle = frame;
-  ctx.fill();
-  ctx.restore();
-  ctx.save();
-  ctx.shadowColor = '#ffd60a';
+  ctx.shadowColor = 'rgba(2,16,26,.45)';
   ctx.shadowBlur = 10;
-  rr(ctx, x - 3, y - 3, w + 6, h + 6, 17);
-  ctx.lineWidth = 3.5;
-  ctx.strokeStyle = '#ffd60a';
-  ctx.stroke();
-  ctx.restore();
-  rr(ctx, x + 2, y + 2, w - 4, h - 4, 13);
+  ctx.shadowOffsetY = 3;
+  rr(ctx, x, y, w, h, 12);
   ctx.fillStyle = fill;
   ctx.fill();
-  rr(ctx, x + 2, y + 2, w - 4, h - 4, 13);
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = 'rgba(242,183,5,.65)';
+  ctx.restore();
+  rr(ctx, x, y, w, h, 12);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(148,184,198,.38)';
   ctx.stroke();
-  // Rivets on the frame corners.
-  ctx.fillStyle = '#ffd60a';
-  for (const [rx, ry] of [[x + 3, y + 3], [x + w - 3, y + 3], [x + 3, y + h - 3], [x + w - 3, y + h - 3]]) {
-    ctx.beginPath(); ctx.arc(rx, ry, 2.6, 0, Math.PI * 2); ctx.fill();
-  }
 }
 
 export function text(ctx, str, x, y, size = 16, color = PALETTE.ink, align = 'left', weight = 800) {
@@ -64,6 +47,48 @@ export function text(ctx, str, x, y, size = 16, color = PALETTE.ink, align = 'le
   ctx.textBaseline = 'middle';
   ctx.fillStyle = color;
   ctx.fillText(str, x, y);
+}
+
+// v8 UI language (layout/typography only, storm identity kept): deep navy
+// cards, warm gold hairlines, cream serif headers, calm sentence-case body.
+export const UI = {
+  card: '#0d1e33', card2: '#12283f', inset: '#0a1728',
+  gold: '#c9a24b', goldSoft: 'rgba(201,162,75,.55)',
+  cream: '#f3e5c3', ink: '#e9f1f6', muted: '#9db4c6', faint: '#72899c',
+};
+export function serif(ctx, str, x, y, size = 18, color = UI.cream, align = 'left', weight = 700) {
+  ctx.font = `${weight} ${size}px Georgia, "Times New Roman", "Hiragino Mincho ProN", serif`;
+  ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillStyle = color;
+  ctx.fillText(str, x, y);
+}
+export function italic(ctx, str, x, y, size = 13, color = UI.muted, align = 'left') {
+  ctx.font = `italic 600 ${size}px Georgia, "Times New Roman", serif`;
+  ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillStyle = color;
+  ctx.fillText(str, x, y);
+}
+export function card(ctx, x, y, w, h, fill = UI.card) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
+  rr(ctx, x, y, w, h, 8); ctx.fillStyle = fill; ctx.fill();
+  ctx.restore();
+  rr(ctx, x, y, w, h, 8);
+  ctx.lineWidth = 1; ctx.strokeStyle = UI.goldSoft; ctx.stroke();
+}
+export function eyebrow(ctx, str, x, y, color = UI.muted, align = 'left') {
+  ctx.save();
+  try { ctx.letterSpacing = '2.5px'; } catch (e) { /* older canvas */ }
+  text(ctx, str, x, y, 10.5, color, align, 800);
+  ctx.restore();
+}
+export function wrapLines(ctx, str, maxW, size = 12, weight = 600) {
+  ctx.font = `${weight} ${size}px "Trebuchet MS", "Segoe UI", system-ui, sans-serif`;
+  const lines = [''];
+  for (const word of String(str).split(' ')) {
+    const trial = (lines[lines.length - 1] + ' ' + word).trim();
+    if (ctx.measureText(trial).width > maxW && lines[lines.length - 1]) lines.push(word);
+    else lines[lines.length - 1] = trial;
+  }
+  return lines;
 }
 
 export function outlinedText(ctx, str, x, y, size, fill, align = 'center') {
@@ -78,28 +103,33 @@ export function outlinedText(ctx, str, x, y, size, fill, align = 'center') {
 }
 
 // A chunky gold-trimmed button; registers its rect for input.js via G.buttons.
+// Buttons: hot = storm-yellow primary (CALL STRIKE when charged only);
+// dark = quiet slate; ghost = outline-only secondary (END TURN).
 export function button(G, ctx, x, y, w, h, label, action, opts = {}) {
   const hover = G.mouse.x >= x && G.mouse.x <= x + w && G.mouse.y >= y && G.mouse.y <= y + h;
-  const fill = opts.disabled ? '#b9cdd2' : opts.hot ? (hover ? '#ffe45e' : '#ffd60a') : hover ? '#d8fbff' : '#ffffff';
   ctx.save();
-  if (opts.hot && !opts.disabled) { ctx.shadowColor = '#ffd60a'; ctx.shadowBlur = 20 + Math.sin(G.time * 6) * 7; }
-  rr(ctx, x, y, w, h, 10);
-  const bg = ctx.createLinearGradient(x, y, x, y + h);
-  bg.addColorStop(0, '#ffffff');
-  bg.addColorStop(0.35, fill);
-  bg.addColorStop(1, opts.hot && !opts.disabled ? '#f59e0b' : fill);
-  ctx.fillStyle = bg;
-  ctx.fill();
-  // Glossy top highlight.
-  rr(ctx, x + 3, y + 3, w - 6, h * 0.42, 8);
-  ctx.fillStyle = 'rgba(255,255,255,.55)';
+  if (opts.hot && !opts.disabled) { ctx.shadowColor = '#ffd60a'; ctx.shadowBlur = 16 + Math.sin(G.time * 6) * 5; }
+  rr(ctx, x, y, w, h, 7);
+  if (opts.ghost) {
+    ctx.fillStyle = hover && !opts.disabled ? 'rgba(201,162,75,.18)' : 'rgba(13,30,51,.72)';
+  } else if (opts.hot && !opts.disabled) {
+    const bg = ctx.createLinearGradient(x, y, x, y + h);
+    bg.addColorStop(0, hover ? '#ffe45e' : '#f5c542');
+    bg.addColorStop(1, '#d98a16');
+    ctx.fillStyle = bg;
+  } else {
+    ctx.fillStyle = opts.disabled ? '#1a2a3d' : hover ? '#1b3656' : '#12283f';
+  }
   ctx.fill();
   ctx.restore();
-  rr(ctx, x, y, w, h, 10);
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = opts.hot ? '#b8860b' : PALETTE.deckEdge;
+  rr(ctx, x, y, w, h, 7);
+  ctx.lineWidth = opts.ghost ? 1.4 : 1.1;
+  ctx.strokeStyle = opts.hot && !opts.disabled ? '#8a5f10'
+    : opts.ghost ? (opts.disabled ? 'rgba(201,162,75,.25)' : 'rgba(201,162,75,.8)')
+    : 'rgba(201,162,75,.45)';
   ctx.stroke();
-  text(ctx, label, x + w / 2, y + h / 2 + 1, opts.size || 15, opts.disabled ? '#6b858e' : PALETTE.ink, 'center', 900);
+  text(ctx, label, x + w / 2, y + h / 2 + 1, opts.size || 15,
+    opts.disabled ? '#72899c' : opts.hot && !opts.disabled ? '#2a1c05' : '#f3e5c3', 'center', 800);
   if (!opts.disabled) G.buttons.push({ x, y, w, h, action, arg: opts.arg });
   return hover;
 }
@@ -398,7 +428,6 @@ function drawTerrain(ctx, G, x, y) {
       ctx.moveTo(cx - 15, cy + off + 8); ctx.lineTo(cx, cy + off - 6); ctx.lineTo(cx + 15, cy + off + 8);
       ctx.stroke();
     }
-    text(ctx, 'HIGH +10%', cx, py + 11, 10, '#8a5a00', 'center', 900);
   } else if (ch === 'C') {
     // A brass-bound cargo crate to duck behind, with a lit top face.
     ctx.beginPath();
@@ -423,7 +452,6 @@ function drawTerrain(ctx, G, x, y) {
     ctx.moveTo(px + 9, py + 20); ctx.lineTo(px + 53, py + 54);
     ctx.moveTo(px + 53, py + 20); ctx.lineTo(px + 9, py + 54);
     ctx.stroke();
-    text(ctx, 'COVER', cx, py + 12, 10, '#7a4a00', 'center', 900);
   } else if (ch === 'W') {
     ctx.strokeStyle = 'rgba(0,119,182,.85)';
     ctx.lineWidth = 4;
@@ -475,7 +503,6 @@ function drawTerrain(ctx, G, x, y) {
     ctx.beginPath(); ctx.arc(cx, cy - 21, 17 + Math.sin(G.time * 6 + x) * 2.5, 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
     ctx.restore();
-    text(ctx, 'ROD +8⚡', cx, py + TILE - 9, 10, '#7a4a00', 'center', 900);
   } else if (ch === 'G') {
     ctx.save();
     ctx.shadowColor = '#ffd60a'; ctx.shadowBlur = 18;
@@ -489,7 +516,6 @@ function drawTerrain(ctx, G, x, y) {
     ctx.beginPath();
     ctx.moveTo(cx, cy - 16); ctx.lineTo(cx + 17, cy - 10); ctx.lineTo(cx, cy - 4);
     ctx.closePath(); ctx.fillStyle = '#d81b60'; ctx.fill();
-    text(ctx, 'HELM', cx, py + TILE - 8, 10, '#7a4a00', 'center', 900);
   }
 }
 
@@ -808,12 +834,7 @@ export function drawUnit(ctx, unit, cx, cy, s = 1, time = 0, opts = {}) {
     ctx.lineWidth = 2; ctx.strokeStyle = ink; ctx.stroke();
     outlinedText(ctx, '⚡', 0, -6, 18, '#ffd60a');
   }
-  // Class badge chip.
-  rr(ctx, -27, -34, 21, 15, 5);
-  ctx.fillStyle = ally ? '#0e7c86' : '#8e1040';
-  ctx.fill();
-  ctx.lineWidth = 2; ctx.strokeStyle = '#ffffff'; ctx.stroke();
-  text(ctx, unit.icon, -16.5, -26, 10, '#ffffff', 'center', 900);
+  // No class-code badge: silhouette + name carry identity.
   // Status pips.
   if (unit.hexed > 0) outlinedText(ctx, '✦', 22, -28, 16, '#69f0ae');
   if (unit.buffDef > 0) outlinedText(ctx, '🛡', 22, -28, 14, '#ffffff');
@@ -822,24 +843,25 @@ export function drawUnit(ctx, unit, cx, cy, s = 1, time = 0, opts = {}) {
 }
 
 // Thick segmented HP bar with the number, centred at (cx, topY).
-export function drawHpBar(ctx, unit, cx, topY, w = 56) {
+export function drawHpBar(ctx, unit, cx, topY, w = 56, slim = false) {
   const ally = unit.side === 'ally';
   const bx = cx - w / 2;
   const by = topY;
-  rr(ctx, bx - 2.5, by - 2.5, w + 5, 17, 8);
-  ctx.fillStyle = 'rgba(6,32,48,.92)';
+  const bh = slim ? 10 : 12;
+  rr(ctx, bx - 2, by - 2, w + 4, bh + 4, 7);
+  ctx.fillStyle = 'rgba(6,32,48,.88)';
   ctx.fill();
-  ctx.lineWidth = 1.8;
-  ctx.strokeStyle = '#f2b705';
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(148,184,198,.5)';
   ctx.stroke();
   const frac = Math.max(0, unit.hp / unit.maxHp);
-  rr(ctx, bx, by, w, 12, 5);
+  rr(ctx, bx, by, w, bh, 5);
   ctx.fillStyle = '#1d3d4d';
   ctx.fill();
   if (frac > 0) {
     const fw = Math.max(10, w * frac);
-    rr(ctx, bx, by, fw, 12, 5);
-    const g = ctx.createLinearGradient(bx, by, bx, by + 12);
+    rr(ctx, bx, by, fw, bh, 5);
+    const g = ctx.createLinearGradient(bx, by, bx, by + bh);
     const base = ally ? (frac > 0.35 ? '#00e676' : '#ffb300') : (frac > 0.35 ? '#ff2e7e' : '#ff9100');
     g.addColorStop(0, '#ffffff');
     g.addColorStop(0.35, base);
@@ -849,70 +871,76 @@ export function drawHpBar(ctx, unit, cx, topY, w = 56) {
     ctx.strokeStyle = 'rgba(6,32,48,.55)';
     ctx.lineWidth = 1.6;
     for (let i = 1; i < 5; i += 1) {
-      ctx.beginPath(); ctx.moveTo(bx + (w / 5) * i, by + 1); ctx.lineTo(bx + (w / 5) * i, by + 11); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(bx + (w / 5) * i, by + 1); ctx.lineTo(bx + (w / 5) * i, by + bh - 1); ctx.stroke();
     }
   }
-  outlinedText(ctx, `${unit.hp}`, cx, by + 6, 13.5, '#ffffff');
+  outlinedText(ctx, `${unit.hp}`, cx, by + bh / 2, slim ? 10.5 : 13.5, '#ffffff');
 }
 
-function drawChargeGauge(G, ctx, x, y) {
+// Storm charge, integrated into the objective card: bolt pips + number +
+// slim bar. Yellow belongs to storm energy only.
+function drawChargeInline(G, ctx, x, y, w) {
   const B = G.battle;
   const full = B.charge >= 100;
-  panel(ctx, x - 168, y - 24, 336, 48, full ? '#fff8e1' : PALETTE.panel);
-  text(ctx, '⚡ STORM CHARGE', x - 156, y - 11, 13, PALETTE.ink, 'left', 900);
-  text(ctx, `${B.charge}/100`, x + 156, y - 11, 15, full ? '#b8860b' : PALETTE.ink, 'right', 900);
-  // Ten glowing lightning pips.
+  text(ctx, 'Storm charge', x, y, 11, UI.muted, 'left', 700);
   for (let i = 0; i < 10; i += 1) {
-    const px = x - 148 + i * 31;
     const lit = B.charge >= (i + 1) * 10;
     const partial = !lit && B.charge > i * 10;
     ctx.save();
-    if (lit) { ctx.shadowColor = '#ffd60a'; ctx.shadowBlur = 13 + Math.sin(G.time * 8 + i) * 5; }
-    outlinedText(ctx, '⚡', px, y + 10, 22, lit ? '#f59e0b' : partial ? '#fbbf24' : '#b9cdd2');
+    if (lit) { ctx.shadowColor = '#ff9100'; ctx.shadowBlur = 9; }
+    text(ctx, '⚡', x + 92 + i * 17, y, 13, lit ? '#ffb300' : partial ? '#c98a2d' : '#33506b', 'center', 900);
     ctx.restore();
   }
-  if (full) {
-    // Crackling arcs jumping between the full pips.
-    const frame = Math.floor(G.time * 10);
-    for (let i = 0; i < 4; i += 1) {
-      const from = Math.floor(pseudo(frame * 3 + i * 17) * 9);
-      drawBolt(ctx, x - 148 + from * 31, y + 6, x - 148 + (from + 1) * 31, y + 14, frame + i, 1.5);
-    }
-    text(ctx, '⚡ CALL THE STRIKE READY — press F ⚡', x, y + 36, 12.5, '#b8860b', 'center', 900);
+  text(ctx, `${B.charge}/100`, x + w, y, 13, full ? '#ffd60a' : UI.cream, 'right', 900);
+  rr(ctx, x, y + 11, w, 5, 3);
+  ctx.fillStyle = '#1a3049'; ctx.fill();
+  if (B.charge > 0) {
+    rr(ctx, x, y + 11, Math.max(6, w * B.charge / 100), 5, 3);
+    ctx.fillStyle = full ? '#ffd60a' : '#c98a2d'; ctx.fill();
   }
 }
 
+// Turn order as compact portrait tokens (reference-style), current actor
+// gold-ringed; HP as a slim bar under each token, name on hover title area
+// is carried by the hero card. Window slides so the actor stays visible.
 function drawTurnOrder(G, ctx) {
   const B = G.battle;
   const order = initiativeOrder(B.units);
-  const x0 = 24;
-  const y = 66;
-  text(ctx, 'TURN ORDER', x0, y + 11, 11, '#ffffff', 'left', 900);
-  let x = x0 + 86;
-  for (const unit of order) {
-    const w = unit.boss ? 46 : 38;
+  const x0 = 368;
+  const y = 10;
+  eyebrow(ctx, 'TURN ORDER', x0, y + 4);
+  const maxTokens = 9;
+  let start = 0;
+  const curIdx = order.findIndex((u) => G.selectedId === u.id || G.actingId === u.id);
+  if (curIdx >= maxTokens) start = Math.min(curIdx - 2, order.length - maxTokens);
+  const shown = order.slice(start, start + maxTokens);
+  shown.forEach((unit, i) => {
+    const x = x0 + i * 45;
     const current = G.selectedId === unit.id || G.actingId === unit.id;
-    ctx.save();
-    if (current) { ctx.shadowColor = '#ffd60a'; ctx.shadowBlur = 14; }
-    rr(ctx, x, y, w, 24, 7);
-    ctx.fillStyle = unit.acted ? 'rgba(160,190,198,.85)' : unit.side === 'ally' ? '#e8fffb' : '#ffe0ec';
+    rr(ctx, x, y + 12, 40, 40, 7);
+    ctx.fillStyle = unit.acted ? '#16283c' : unit.side === 'ally' ? '#10333d' : '#33101f';
     ctx.fill();
+    ctx.save();
+    rr(ctx, x, y + 12, 40, 40, 7); ctx.clip();
+    if (unit.acted) ctx.globalAlpha = 0.45;
+    drawUnit(ctx, unit, x + 20, y + 34, 0.52, G.time, { noHp: true });
     ctx.restore();
-    rr(ctx, x, y, w, 24, 7);
-    ctx.lineWidth = current ? 3.5 : 2;
-    ctx.strokeStyle = current ? '#ffd60a' : unit.side === 'ally' ? PALETTE.ally : PALETTE.enemy;
+    rr(ctx, x, y + 12, 40, 40, 7);
+    ctx.lineWidth = current ? 2.6 : 1.1;
+    ctx.strokeStyle = current ? '#ffd60a' : unit.side === 'ally' ? 'rgba(46,196,182,.5)' : 'rgba(255,93,143,.5)';
     ctx.stroke();
-    text(ctx, unit.icon, x + w / 2, y + 8, 11, unit.side === 'ally' ? '#0e7c86' : '#ad1457', 'center', 900);
-    // HP pips.
-    const pips = 5;
-    const lit = Math.ceil((unit.hp / unit.maxHp) * pips);
-    for (let i = 0; i < pips; i += 1) {
-      ctx.fillStyle = i < lit ? (unit.side === 'ally' ? '#00c853' : '#ff2e7e') : '#c3d5da';
-      ctx.fillRect(x + 5 + i * ((w - 10) / pips), y + 16, (w - 10) / pips - 2, 4);
+    // Slim HP bar inside token foot.
+    const frac = Math.max(0, unit.hp / unit.maxHp);
+    rr(ctx, x + 4, y + 47, 32, 3.5, 2);
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fill();
+    if (frac > 0) {
+      rr(ctx, x + 4, y + 47, Math.max(3, 32 * frac), 3.5, 2);
+      ctx.fillStyle = unit.side === 'ally' ? '#3ddc84' : '#ff2e7e'; ctx.fill();
     }
-    if (unit.acted) text(ctx, '✓', x + w - 7, y + 8, 11, '#4c6b78', 'center', 900);
-    x += w + 4;
-    if (x > 760) break;
+    if (current) text(ctx, '▾', x + 20, y + 7, 11, '#ffd60a', 'center', 900);
+  });
+  if (order.length > maxTokens) {
+    text(ctx, `+${order.length - maxTokens}`, x0 + maxTokens * 45 + 2, y + 32, 12, UI.muted, 'left', 800);
   }
 }
 
@@ -980,30 +1008,17 @@ export function drawBattle(G, ctx, opts = {}) {
   if (G.shake > 0 && !board3d) {
     ctx.translate((pseudo(Math.floor(G.time * 60)) - 0.5) * G.shake, (pseudo(Math.floor(G.time * 60) + 9) - 0.5) * G.shake);
   }
-  // ---- Top strip: objective + charge + phase ----
-  panel(ctx, 16, 8, 330, 50, '#fff8e1');
-  // Poster logo: gradient letters, thick ink outline, gold bolt.
+  // ---- Header: serif title + italic subtitle, turn tokens centre.
+  // (Objective, phase and storm charge live in the right rail's top card.)
   ctx.save();
-  ctx.font = '900 27px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = '#083b4c';
-  ctx.strokeText('THUNDERHEAD', 28, 23);
-  const logoGrad = ctx.createLinearGradient(28, 8, 28, 38);
-  logoGrad.addColorStop(0, '#7df9ff');
-  logoGrad.addColorStop(0.5, '#00b8d9');
-  logoGrad.addColorStop(1, '#0077b6');
-  ctx.fillStyle = logoGrad;
-  ctx.fillText('THUNDERHEAD', 28, 23);
+  ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
+  serif(ctx, 'THUNDER', 16, 24, 29, '#f5c542', 'left', 700);
+  const thunderW = ctx.measureText('THUNDER').width;
+  serif(ctx, 'HEAD', 16 + thunderW, 24, 29, UI.cream, 'left', 700);
   ctx.restore();
-  outlinedText(ctx, '⚡', 322, 23, 30, '#ffd60a');
-  const alliesAlive = B.units.filter((u) => u.side === 'ally' && u.hp > 0).length;
-  text(ctx, `${objectiveText(B.mission, B)} · TURN ${B.turn} · ALLIES ${alliesAlive}/6`, 30, 46, 12.5, PALETTE.ink, 'left', 900);
-  drawChargeGauge(G, ctx, 548, 33);
-  panel(ctx, 980, 8, 284, 50, B.phase === 'enemy' ? '#ffe0ec' : '#e8fffb');
-  outlinedText(ctx, B.phase === 'enemy' ? '☠ ENEMY PHASE' : '⚔ YOUR PHASE', 1122, 25, 20, B.phase === 'enemy' ? '#c21807' : '#0e7c86');
-  text(ctx, `${B.mission.name} · seed ${B.seedLabel}`, 1122, 46, 12.5, PALETTE.muted, 'center', 800);
+  text(ctx, '⚡', 16 + thunderW + 92, 24, 22, '#ffd60a', 'left', 900);
+  italic(ctx, 'Six wardens hold the breaking deck against the squall.', 17, 50, 13.5, '#c8d8e4');
+  text(ctx, `8 missions · 6 classes · 8 upgrades · seed ${B.seedLabel}`, 17, 68, 10.5, 'rgba(157,180,198,.75)', 'left', 600);
   drawTurnOrder(G, ctx);
 
   const selected = B.units.find((u) => u.id === G.selectedId && u.hp > 0) || null;
@@ -1124,27 +1139,111 @@ export function drawBattle(G, ctx, opts = {}) {
 
   } // end flat board (the 3D renderer draws deck, ranges and figures)
 
+  // ---- Terrain tag on the hovered tile only (legend carries the rest;
+  // persistent per-tile text buried the board in micro-labels).
+  const TERRAIN_TAG = { H: 'HIGH +10% HIT +2 DMG', C: 'COVER −20% HIT', W: 'WIND +10% HIT', G: 'HELM — seize to win', R: 'ROD +8⚡ beside', K: 'STORM CORE' };
+  const tagTile = G.hover || G.cursor;
+  if (tagTile && TERRAIN_TAG[tileAt(B, tagTile.x, tagTile.y)]) {
+    const tag = TERRAIN_TAG[tileAt(B, tagTile.x, tagTile.y)];
+    let lx; let ly;
+    if (board3d && project) {
+      const top = tileAt(B, tagTile.x, tagTile.y) === 'H' ? 0.46 : 0;
+      [lx, ly] = project(tagTile.x, tagTile.y, top + 0.02);
+      ly += 16;
+    } else {
+      [lx, ly] = tileCenter(tagTile.x, tagTile.y);
+      ly += 24;
+    }
+    const w = tag.length * 6.2 + 12;
+    rr(ctx, lx - w / 2, ly - 8, w, 16, 5);
+    ctx.fillStyle = 'rgba(13,32,44,.85)';
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(148,184,198,.5)';
+    ctx.stroke();
+    text(ctx, tag, lx, ly, 9.5, '#e8f4f8', 'center', 900);
+  }
+
   // ---- Units (sorted so lower rows overlap upper) ----
   const sorted = B.units.filter((u) => u.hp > 0).slice().sort((a, b) => a.py - b.py);
+  // Subtraction: a name chip only for the selected/acting unit and the
+  // forecast target. Everyone else gets one slim HP bar (bar + numeral,
+  // single encoding) so the figures themselves stay visible.
+  const labelPos = new Map();
+  if (board3d && project) {
+    for (const unit of sorted) {
+      const base = tileAt(B, Math.round(unit.px), Math.round(unit.py)) === 'H' ? 0.46 : 0;
+      const [cx, cy] = project(unit.px, unit.py, base);
+      const us = unit.boss ? 1.5 : unit.cls === 'brute' ? 1.18 : 1.02;
+      const headY = project(unit.px, unit.py, base + 1.38 * us)[1];
+      const named = !unit.boss && (G.selectedId === unit.id || G.actingId === unit.id || G.forecastId === unit.id);
+      const label = unit.name;
+      const w = label.length * 6.6 + 14;
+      labelPos.set(unit.id, { cx, cy, headY, ly: headY - 12, w, label, named });
+    }
+  }
+  // Attacker → target connector arc (signature targeting line, subtle).
+  const fcTarget = B.units.find((u) => u.id === G.forecastId && u.hp > 0) || null;
+  if (board3d && project && selected && fcTarget && B.phase === 'player' && !selected.acted) {
+    const a = labelPos.get(selected.id);
+    const bpos = labelPos.get(fcTarget.id);
+    if (a && bpos) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,214,10,.9)';
+      ctx.lineWidth = 3.2;
+      ctx.setLineDash([5, 5]);
+      ctx.lineDashOffset = -G.time * 26;
+      ctx.beginPath();
+      ctx.moveTo(a.cx, a.headY - 4);
+      ctx.quadraticCurveTo((a.cx + bpos.cx) / 2, Math.min(a.headY, bpos.headY) - 46, bpos.cx, bpos.headY - 4);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // Reticle on the target: ring + ticks, clear of the nameplate.
+      ctx.strokeStyle = '#ff5d8f';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(bpos.cx, bpos.cy - 26, 24, 0, Math.PI * 2); ctx.stroke();
+      for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+        ctx.beginPath();
+        ctx.moveTo(bpos.cx + dx * 27, bpos.cy - 26 + dy * 27);
+        ctx.lineTo(bpos.cx + dx * 34, bpos.cy - 26 + dy * 34);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
   for (const unit of sorted) {
     const scale = unit.boss ? 1.5 : unit.cls === 'brute' ? 1.34 : 1.26;
     let cx;
     let cy;
     let tagY;
     if (board3d && project) {
-      const base = tileAt(B, Math.round(unit.px), Math.round(unit.py)) === 'H' ? 0.46 : 0;
-      [cx, cy] = project(unit.px, unit.py, base);
-      const headY = project(unit.px, unit.py, base + 1.5 * (unit.boss ? 1.78 : unit.cls === 'brute' ? 1.42 : 1.24))[1];
-      tagY = headY - 26;
-      // Class badge chip + HP bar pinned to the 3D figure.
-      rr(ctx, cx - 34, headY - 4, 24, 17, 5);
-      ctx.fillStyle = unit.side === 'ally' ? '#0e7c86' : '#8e1040';
-      ctx.fill();
-      ctx.lineWidth = 2; ctx.strokeStyle = '#ffffff'; ctx.stroke();
-      text(ctx, unit.icon, cx - 22, headY + 5, 11, '#ffffff', 'center', 900);
-      if (unit.hexed > 0) outlinedText(ctx, '✦', cx + 26, headY + 4, 17, '#69f0ae');
-      if (unit.buffDef > 0) outlinedText(ctx, '🛡', cx + 26, headY + 4, 15, '#ffffff');
-      drawHpBar(ctx, unit, cx, cy + 9, unit.boss ? 74 : 58);
+      const lp = labelPos.get(unit.id);
+      cx = lp.cx; cy = lp.cy;
+      tagY = lp.ly - 36;
+      if (fcTarget && selected && B.phase === 'player' && !selected.acted &&
+          unit.id !== selected.id && unit.id !== fcTarget.id && !unit.boss) {
+        ctx.beginPath();
+        ctx.ellipse(cx, cy - 24, 27, 36, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(4,14,24,.34)';
+        ctx.fill();
+      }
+      if (lp.named) {
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + 4, 30, 11, 0, 0, Math.PI * 2);
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = unit.side === 'ally' ? '#ffd60a' : '#ff5d8f';
+        ctx.stroke();
+        rr(ctx, cx - lp.w / 2, lp.ly - 9, lp.w, 18, 6);
+        ctx.fillStyle = unit.side === 'ally' ? 'rgba(8,58,66,.92)' : 'rgba(80,10,38,.92)';
+        ctx.fill();
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = unit.side === 'ally' ? '#2ec4b6' : '#ff5d8f';
+        ctx.stroke();
+        text(ctx, lp.label, cx, lp.ly, 11, '#ffffff', 'center', 900);
+      }
+      if (unit.hexed > 0) outlinedText(ctx, '✦', cx + 30, cy - 6, 14, '#69f0ae');
+      if (unit.buffDef > 0) outlinedText(ctx, '🛡', cx + 30, cy - 6, 12, '#ffffff');
+      drawHpBar(ctx, unit, cx, cy + 8, unit.boss ? 76 : 44, !lp.named);
     } else {
       [cx, cy] = tileCenter(unit.px, unit.py);
       tagY = cy - 66;
@@ -1153,28 +1252,7 @@ export function drawBattle(G, ctx, opts = {}) {
         dim: unit.side === 'ally' && unit.acted && B.phase === 'player',
       });
     }
-    // LETHAL tag: honest forecast from the selected ally.
-    if (selected && unit.side === 'enemy' && B.phase === 'player' && !selected.acted) {
-      const d = manhattan(selected.x, selected.y, unit.x, unit.y);
-      if (d >= selected.rngMin && d <= selected.rngMax) {
-        const fc = forecast(B, selected, unit);
-        if (fc.lethal || fc.critLethal) {
-          const label = fc.lethal ? '☠ LETHAL' : '☠ CRIT KILL';
-          const w = fc.lethal ? 76 : 92;
-          ctx.save();
-          ctx.shadowColor = '#ff1744';
-          ctx.shadowBlur = 14 + Math.sin(G.time * 7) * 5;
-          rr(ctx, cx - w / 2, tagY, w, 21, 10);
-          ctx.fillStyle = '#e8002d';
-          ctx.fill();
-          ctx.restore();
-          rr(ctx, cx - w / 2, tagY, w, 21, 10);
-          ctx.lineWidth = 2.2; ctx.strokeStyle = '#ffffff'; ctx.stroke();
-          text(ctx, label, cx, tagY + 11, 13, '#ffffff', 'center', 900);
-        }
-      }
-    }
-    // INCOMING projection over threatened allies.
+    // INCOMING projection over threatened allies (threat overlay only).
     if (unit.side === 'ally' && incoming.has(unit.id)) {
       const inc = incoming.get(unit.id);
       if (inc.dmg > 0 && G.threat) {
@@ -1183,12 +1261,12 @@ export function drawBattle(G, ctx, opts = {}) {
         rr(ctx, cx - w / 2, tagY - 2, w, 20, 9);
         ctx.fillStyle = 'rgba(142,16,64,.94)';
         ctx.fill();
-        ctx.lineWidth = 2; ctx.strokeStyle = '#ffd60a'; ctx.stroke();
+        ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.stroke();
         text(ctx, label, cx, tagY + 8.5, 11.5, '#ffffff', 'center', 900);
       }
     }
     if (unit.boss) {
-      const w = 150;
+      const w = 170;
       const bossY = Math.max(tagY - 26, 96);
       rr(ctx, cx - w / 2 - 2, bossY, w + 4, 18, 8);
       ctx.fillStyle = 'rgba(60,0,20,.9)';
@@ -1196,7 +1274,7 @@ export function drawBattle(G, ctx, opts = {}) {
       rr(ctx, cx - w / 2, bossY + 2, w * Math.max(0, unit.hp / unit.maxHp), 14, 7);
       ctx.fillStyle = '#ff1744';
       ctx.fill();
-      outlinedText(ctx, `CAPTAIN VEX ${unit.hp}/${unit.maxHp}`, cx, bossY + 9.5, 12.5, '#ffffff');
+      outlinedText(ctx, `${unit.name.toUpperCase()} ${unit.hp}/${unit.maxHp}`, cx, bossY + 9.5, 12.5, '#ffffff');
     }
   }
 
@@ -1217,15 +1295,29 @@ export function drawBattle(G, ctx, opts = {}) {
   drawEffects(G, ctx, board3d, project);
   drawSidePanel(G, ctx, selected, incoming);
 
-  // Bottom hint strip.
-  panel(ctx, 16, 668, 752, 42);
+  // Bottom bar: buttons left, one italic hint sentence, hotkeys right.
+  card(ctx, 16, 668, 1248, 44, '#0d1e33');
+  const canActBottom = B.phase === 'player' && selected && !selected.acted && !G.animating;
+  button(G, ctx, 26, 675, 104, 30, '↩ Undo move', 'undo', { disabled: !G.undo || G.animating, size: 13 });
+  button(G, ctx, 138, 675, 76, 30, 'Wait', 'wait', { disabled: !canActBottom, size: 13 });
+  button(G, ctx, 222, 675, 116, 30, 'End turn ⏎', 'endTurn',
+    { disabled: B.phase !== 'player' || G.animating, ghost: true, size: 13 });
+  button(G, ctx, 346, 675, 112, 30, G.muted ? 'Sound: off' : 'Sound: on', 'mute', { size: 13 });
+  const targetUnit = B.units.find((u) => u.id === G.forecastId && u.hp > 0) || null;
   const hint = G.mode === 'strike'
-    ? '⚡ CALL THE STRIKE: click a tile — 18 DMG to foes in 3×3 (allies take 6). Esc cancels.'
-    : G.mode === 'ability'
-      ? `✦ ${selected ? selected.ability.name : ''}: ${selected ? selected.ability.text : ''} — click a target, Esc cancels.`
-      : 'Blue = move · red = range · Tab cycle · T threat · U undo · Q ability · F strike · E end';
-  text(ctx, hint, 322, 689, 14, PALETTE.ink, 'center', 800);
-  button(G, ctx, 648, 673, 108, 32, G.muted ? '🔇 Muted' : '🔊 Sound', 'mute', { size: 13 });
+    ? 'The sky is charged — click a tile to call the strike down. Esc cancels.'
+    : G.mode === 'ability' && selected
+      ? `${selected.name} readies ${selected.ability.name} — click a target, Esc cancels.`
+      : selected && targetUnit && targetUnit.side === 'enemy' && B.phase === 'player' && !selected.acted
+        ? `${selected.name} takes aim at ${targetUnit.name} — the forecast holds the maths. Click to strike.`
+        : selected && B.phase === 'player' && !selected.acted
+          ? `${selected.name} awaits orders — blue tiles move, red tiles are weapon range.`
+          : B.phase === 'enemy'
+            ? 'The boarders move under a blackening sky…'
+            : 'Take the helm before the squall breaks.';
+  italic(ctx, hint, 474, 690, 13.5, '#c8d8e4');
+  text(ctx, 'Tab cycle · T threat · U undo · Q ability · F strike · E end',
+    1252, 690, 11, UI.faint, 'right', 600);
 
   if (G.banner && G.time < G.banner.until) {
     const a = Math.min(1, (G.banner.until - G.time) / 0.4);
@@ -1237,7 +1329,7 @@ export function drawBattle(G, ctx, opts = {}) {
   }
   ctx.restore();
   if (G.flash > 0) {
-    ctx.fillStyle = `rgba(255,255,240,${Math.min(0.85, G.flash) * (board3d ? 0.4 : 1)})`;
+    ctx.fillStyle = `rgba(255,255,240,${Math.min(0.85, G.flash) * (board3d ? 0.2 : 1)})`;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   }
 }
@@ -1249,15 +1341,19 @@ function drawEffects(G, ctx, board3d = false, project = null) {
       if (age > 1.25) continue;
       const tx = (f.x - BOARD_X) / TILE - 0.5;
       const ty = (f.y - BOARD_Y) / TILE - 0.5;
-      const [fx, fy] = project(tx, ty, 1.15);
-      const scale = age < 0.13 ? 0.5 + (age / 0.13) * 0.95 : 1.45 - Math.min(0.3, (age - 0.13) * 0.55);
+      const [fx, fy] = project(tx, ty, 1.5);
+      const size = Math.min(f.size, 24) * (age < 0.12 ? 0.7 + (age / 0.12) * 0.45 : 1.15);
       ctx.save();
       ctx.globalAlpha = age > 0.95 ? Math.max(0, 1 - (age - 0.95) / 0.3) : 1;
-      ctx.translate(fx, fy - age * 46);
-      ctx.rotate(Math.sin(f.x * 0.37) * 0.045);
-      ctx.shadowColor = f.color;
-      ctx.shadowBlur = 18;
-      outlinedText(ctx, f.text, 0, 0, f.size * scale, f.color);
+      ctx.translate(fx + 26, fy - age * 34);
+      const w = f.text.length * size * 0.62 + 18;
+      rr(ctx, -w / 2, -size * 0.72, w, size * 1.44, size * 0.5);
+      ctx.fillStyle = 'rgba(13,32,44,.88)';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = f.color;
+      ctx.stroke();
+      outlinedText(ctx, f.text, 0, 1, size, f.color);
       ctx.restore();
     }
     return;
@@ -1345,181 +1441,229 @@ function drawEffects(G, ctx, board3d = false, project = null) {
   for (const f of G.floaters) {
     const age = G.time - f.at;
     if (age > 1.25) continue;
-    const rise = age * 52;
-    // Hard scale-pop on entry, then settle.
-    const scale = age < 0.13 ? 0.5 + (age / 0.13) * 0.95 : 1.45 - Math.min(0.3, (age - 0.13) * 0.55);
+    const rise = age * 40;
+    const size = Math.min(f.size, 27) * (age < 0.12 ? 0.7 + (age / 0.12) * 0.45 : 1.15);
     ctx.save();
     ctx.globalAlpha = age > 0.95 ? Math.max(0, 1 - (age - 0.95) / 0.3) : 1;
-    ctx.translate(f.x, f.y - rise);
-    ctx.rotate(Math.sin(f.x * 0.37) * 0.045);
-    ctx.shadowColor = f.color;
-    ctx.shadowBlur = 18;
-    outlinedText(ctx, f.text, 0, 0, f.size * scale, f.color);
+    ctx.translate(f.x + 24, f.y - rise);
+    const w = f.text.length * size * 0.62 + 18;
+    rr(ctx, -w / 2, -size * 0.72, w, size * 1.44, size * 0.5);
+    ctx.fillStyle = 'rgba(13,32,44,.88)';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = f.color;
+    ctx.stroke();
+    outlinedText(ctx, f.text, 0, 1, size, f.color);
     ctx.restore();
   }
 }
 
-function statChip(ctx, x, y, label, value, color = PALETTE.ink) {
-  rr(ctx, x, y, 98, 40, 9);
-  ctx.fillStyle = '#eefcff';
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = '#9adbe8';
-  ctx.stroke();
-  text(ctx, label, x + 49, y + 11, 10.5, PALETTE.muted, 'center', 900);
-  text(ctx, value, x + 49, y + 28, 17, color, 'center', 900);
+function modMark(mod) {
+  const good = mod.includes('+') && !mod.includes(' -') && !mod.startsWith('Armour');
+  return good ? ['▲', '#7ee2a0'] : ['▼', '#ff9d8a'];
 }
 
-function drawForecast(G, ctx, selected, target) {
-  const B = G.battle;
+function drawForecast(G, ctx, selected, target, top) {
   const x = PANEL_X;
-  panel(ctx, x, 96, 468, 252, '#fff8e1');
-  const fc = forecast(B, selected, target);
-  text(ctx, '⚔ DAMAGE FORECAST', x + 18, 118, 16, '#b8860b', 'left', 900);
-  if (fc.lethal) {
-    rr(ctx, x + 330, 104, 120, 28, 13);
-    ctx.fillStyle = '#e8002d';
-    ctx.fill();
-    text(ctx, '☠ LETHAL', x + 390, 119, 16, '#ffffff', 'center', 900);
-  }
-  drawUnit(ctx, selected, x + 80, 168, 0.98, G.time, { noHp: true });
-  outlinedText(ctx, '➜', x + 234, 162, 40, '#f04438');
-  drawUnit(ctx, target, x + 388, 168, target.boss ? 1.15 : 0.98, G.time, { noHp: true });
-  text(ctx, `${selected.name} · ${selected.title}`, x + 80, 214, 13, '#0e7c86', 'center', 900);
-  text(ctx, `${target.name} · ${target.title}`, x + 388, 214, 13, '#ad1457', 'center', 900);
-  // The big three numbers.
-  const big = [
-    [`${fc.dmg}`, 'DMG', '#d92d20'],
-    [`${fc.hit}%`, 'HIT', '#0e7c86'],
-    [`${fc.crit}%`, 'CRIT', '#b8860b'],
-    [`${target.hp}→${fc.defenderHpAfter}`, 'HP AFTER', '#12303f'],
-  ];
-  big.forEach(([value, label, color], i) => {
-    const bx = x + 16 + i * 112;
-    rr(ctx, bx, 228, 104, 56, 11);
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = color;
-    ctx.stroke();
-    text(ctx, value, bx + 52, 250, value.length > 5 ? 24 : 31, color, 'center', 900);
-    text(ctx, label, bx + 52, 272, 11, PALETTE.muted, 'center', 900);
-  });
-  let lineY = 298;
-  const mods = fc.mods.length ? fc.mods.join(' · ') : 'no terrain modifiers';
-  text(ctx, mods, x + 234, lineY, 12.5, PALETTE.muted, 'center', 800);
-  lineY += 20;
-  if (fc.counter) {
-    text(ctx, `Counter: ${fc.counter.dmg} DMG · ${fc.counter.hit}% HIT · ${selected.name} ${selected.hp}→${fc.counter.defenderHpAfter} HP`,
-      x + 234, lineY, 13.5, '#ad1457', 'center', 900);
-  } else {
-    text(ctx, fc.lethal ? 'No counter — target falls.' : 'No counterattack in range.', x + 234, lineY, 13.5, '#159947', 'center', 900);
-  }
-  lineY += 20;
-  text(ctx, `Expected ${fc.expected} · crit deals ${fc.critDmg} · click target again to strike`, x + 234, lineY, 12.5, PALETTE.ink, 'center', 800);
-}
-
-function drawUnitCard(G, ctx, unit, incoming) {
-  const x = PANEL_X;
-  panel(ctx, x, 96, 468, 252);
-  if (!unit) {
-    outlinedText(ctx, 'SELECT A UNIT', x + 234, 150, 30, '#0e7c86');
-    text(ctx, 'Blue tiles = move · red tiles = weapon range', x + 234, 190, 15, PALETTE.ink, 'center', 800);
-    text(ctx, 'Hover a foe for the full damage forecast.', x + 234, 216, 15, PALETTE.ink, 'center', 800);
-    text(ctx, 'End beside a storm rod: +8 ⚡ charge.', x + 234, 242, 15, PALETTE.ink, 'center', 800);
-    text(ctx, 'At 100 ⚡, CALL THE STRIKE hits a 3×3 for 18.', x + 234, 268, 15, '#b8860b', 'center', 900);
+  const w = 468;
+  card(ctx, x, top, w, 164, '#141f31');
+  eyebrow(ctx, 'DAMAGE FORECAST', x + 16, top + 17, '#d8b96a');
+  if (!selected || !target) {
+    italic(ctx, selected ? 'Hover a foe in weapon range to read the forecast.'
+      : 'Select a warden — blue tiles move, red tiles are weapon range.',
+    x + 16, top + 48, 14, UI.muted);
+    italic(ctx, 'End beside a storm rod to gather charge for the strike.', x + 16, top + 74, 14, UI.muted);
+    if (selected) {
+      text(ctx, `${selected.name} · ${selected.title}`, x + 16, top + 112, 14, UI.cream, 'left', 800);
+      text(ctx, `${selected.dmg} DMG · ${selected.hit}% HIT · ${selected.crit}% CRIT · range ${selected.rngMin}-${selected.rngMax}`,
+        x + 16, top + 134, 13, UI.muted, 'left', 700);
+    }
     return;
   }
-  drawUnit(ctx, unit, x + 66, 162, 1.05, G.time, { noHp: true, selected: true });
-  text(ctx, `${unit.name}`, x + 122, 126, 26, unit.side === 'ally' ? '#0e7c86' : '#ad1457', 'left', 900);
-  text(ctx, `${unit.title}${unit.wounded ? ' · WOUNDED' : ''}`, x + 122, 150, 15, PALETTE.muted, 'left', 800);
-  const hpFrac = unit.hp / unit.maxHp;
-  rr(ctx, x + 122, 164, 300, 20, 9);
-  ctx.fillStyle = '#274b5a';
-  ctx.fill();
-  rr(ctx, x + 122, 164, Math.max(14, 300 * hpFrac), 20, 9);
-  ctx.fillStyle = unit.side === 'ally' ? '#00c853' : '#ff2e7e';
-  ctx.fill();
-  outlinedText(ctx, `HP ${unit.hp}/${unit.maxHp}`, x + 272, 174.5, 15, '#ffffff');
-  const inc = incoming.get(unit.id);
-  if (unit.side === 'ally' && inc && inc.dmg > 0) {
-    text(ctx, `⚠ INCOMING ${inc.dmg} next phase (${inc.from.join(', ')}) → ${Math.max(0, unit.hp - inc.dmg)} HP`,
-      x + 122, 198, 13.5, '#c21807', 'left', 900);
-  } else if (unit.ability) {
-    text(ctx, `✦ ${unit.ability.name}${unit.cooldown > 0 ? ` (ready in ${unit.cooldown})` : ' READY'}: ${unit.ability.text}`,
-      x + 122, 198, 12.5, '#6c3fd4', 'left', 800);
+  const B = G.battle;
+  const fc = forecast(B, selected, target);
+  if (fc.lethal || fc.critLethal) {
+    rr(ctx, x + w - 118, top + 6, 102, 22, 11);
+    ctx.fillStyle = '#c8102e'; ctx.fill();
+    text(ctx, fc.lethal ? '☠ Lethal' : '☠ Crit kill', x + w - 67, top + 17.5, 13, '#ffffff', 'center', 900);
   }
-  const chips = [
-    ['MOV', `${unit.move}`], ['RANGE', unit.rngMin === unit.rngMax ? `${unit.rngMax}` : `${unit.rngMin}-${unit.rngMax}`],
-    ['DMG', `${unit.dmg}`], ['DEF', `${unit.def + (unit.buffDef > 0 ? 4 : 0)}`],
+  serif(ctx, `${selected.name}`, x + 16, top + 42, 19, UI.cream);
+  const nameW = ctx.measureText(selected.name).width;
+  text(ctx, '⟶', x + 24 + nameW, top + 42, 17, '#ff8a75', 'left', 900);
+  const targetLabel = target.boss || target.name === target.title
+    ? `${target.name} (${target.hp} HP)` : `${target.name} · ${target.title} (${target.hp} HP)`;
+  serif(ctx, targetLabel, x + 52 + nameW, top + 42, 19, '#ffb3c2');
+  const cols = [
+    [`${fc.hit}%`, 'Hit', '#7ee2d8'],
+    [`${fc.dmg}`, 'Damage', '#ff8a75'],
+    [`${fc.crit}%`, 'Crit', '#ffd60a'],
+    [`${target.hp}→${fc.defenderHpAfter}`, 'HP after', UI.cream],
   ];
-  chips.forEach(([label, value], i) => statChip(ctx, x + 16 + i * 112, 222, label, value));
-  const chips2 = [
-    ['HIT', `${unit.hit}%`], ['CRIT', `${unit.crit}%`], ['KILLS', `${unit.kills}`], ['DEALT', `${unit.dealt}`],
-  ];
-  chips2.forEach(([label, value], i) => statChip(ctx, x + 16 + i * 112, 270, label, value));
-  text(ctx, unit.side === 'ally'
-    ? (unit.acted ? 'Acted this turn ✓' : unit.moved ? 'Moved — attack, ability or Wait (U undoes the move)' : 'Ready: click a blue tile to move')
-    : 'Enemy — hover with an ally selected for the forecast',
-  x + 234, 330, 13, PALETTE.muted, 'center', 800);
+  cols.forEach(([value, label, color], i) => {
+    const cx = x + 58 + i * 118;
+    serif(ctx, value, cx, top + 76, value.length > 5 ? 27 : 32, color, 'center', 700);
+    eyebrow(ctx, label.toUpperCase(), cx, top + 98, UI.faint, 'center');
+    if (i > 0) {
+      ctx.beginPath(); ctx.moveTo(x + i * 118, top + 58); ctx.lineTo(x + i * 118, top + 100);
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(201,162,75,.28)'; ctx.stroke();
+    }
+  });
+  // Modifier lines with ▲/▼, then the counter / EV line, then instruction.
+  let ly = top + 118;
+  const mods = fc.mods.length ? fc.mods : ['No terrain modifiers'];
+  for (const mod of mods.slice(0, 2)) {
+    const [mark, color] = modMark(mod);
+    text(ctx, mark, x + 16, ly, 11, color, 'left', 900);
+    text(ctx, mod, x + 34, ly, 12.5, '#c8d8e4', 'left', 600);
+    ly += 17;
+  }
+  if (mods.length > 2) {
+    text(ctx, `+ ${mods.slice(2).join(' · ')}`, x + 34, ly, 12, UI.muted, 'left', 600);
+    ly += 17;
+  }
+  const counterLine = fc.counter
+    ? `▼ Counterattack ${fc.counter.dmg} DMG at ${fc.counter.hit}% — ${selected.name} ${selected.hp}→${fc.counter.defenderHpAfter} · EV ${fc.expected}`
+    : `▲ ${fc.lethal ? 'No counter — the target falls.' : 'No counterattack in range.'} · EV ${fc.expected} · crit ${fc.critDmg}`;
+  text(ctx, counterLine, x + 16, Math.min(ly, top + 146), 12.5, fc.counter ? '#ff9d8a' : '#7ee2a0', 'left', 700);
+}
+
+const TERRAIN_LABEL = {
+  '.': 'Deck plate', H: 'High ground', C: 'Cover', R: 'Storm rod',
+  X: 'Broken deck', W: 'Wind lane', K: 'Storm core', G: 'Helm',
+};
+
+function drawHero(G, ctx, unit, incoming, top) {
+  const x = PANEL_X;
+  const w = 468;
+  card(ctx, x, top, w, 88);
+  if (!unit) {
+    eyebrow(ctx, 'WARDEN', x + 16, top + 17);
+    italic(ctx, 'No one selected. Tab cycles the squad.', x + 16, top + 46, 14, UI.muted);
+    return;
+  }
+  eyebrow(ctx, unit.side === 'ally' ? 'WARDEN' : 'FOE', x + 16, top + 15);
+  serif(ctx, unit.name, x + 16, top + 38, 21, unit.side === 'ally' ? UI.cream : '#ffb3c2');
+  const nameW = ctx.measureText(unit.name).width;
+  const terrain = TERRAIN_LABEL[tileAt(G.battle, unit.x, unit.y)] || 'Deck plate';
+  italic(ctx, `${unit.title} — on ${terrain.toLowerCase()}${unit.wounded ? ' · wounded' : ''}`,
+    x + 26 + nameW, top + 39, 13.5, UI.muted);
+  // HP bar with numbers at right, reference-style.
+  const frac = Math.max(0, unit.hp / unit.maxHp);
+  rr(ctx, x + 16, top + 54, 300, 9, 5);
+  ctx.fillStyle = '#1a3049'; ctx.fill();
+  if (frac > 0) {
+    rr(ctx, x + 16, top + 54, Math.max(8, 300 * frac), 9, 5);
+    ctx.fillStyle = unit.side === 'ally' ? (frac > 0.35 ? '#3ddc84' : '#ffb300') : '#ff2e7e';
+    ctx.fill();
+  }
+  text(ctx, `HP ${unit.hp}/${unit.maxHp}`, x + 326, top + 59, 13, UI.cream, 'left', 800);
+  const inc = incoming.get(unit.id);
+  const statLine = `Move ${unit.move} · Range ${unit.rngMin === unit.rngMax ? unit.rngMax : `${unit.rngMin}-${unit.rngMax}`} · Dmg ${unit.dmg} · Armour ${unit.def + (unit.buffDef > 0 ? 4 : 0)} · Hit ${unit.hit}% · Crit ${unit.crit}%`;
+  text(ctx, statLine, x + 16, top + 76, 12.5, UI.muted, 'left', 600);
+  if (unit.side === 'ally' && inc && inc.dmg > 0) {
+    text(ctx, `⚠ Incoming ${inc.dmg} next phase`, x + w - 16, top + 15, 12, '#ff9d8a', 'right', 800);
+  }
+  if (unit.ability && !(unit.side === 'ally' && inc && inc.dmg > 0)) {
+    text(ctx, unit.cooldown > 0 ? `✦ ${unit.ability.name} in ${unit.cooldown}` : `✦ ${unit.ability.name} ready`,
+      x + w - 16, top + 15, 12, '#c4a8ff', 'right', 700);
+  }
 }
 
 function drawSidePanel(G, ctx, selected, incoming) {
   const B = G.battle;
   const x = PANEL_X;
-  const target = B.units.find((u) => u.id === G.forecastId && u.hp > 0) || null;
-  if (selected && target && target.side === 'enemy' && B.phase === 'player' && !selected.acted &&
-      manhattan(selected.x, selected.y, target.x, target.y) >= selected.rngMin &&
-      manhattan(selected.x, selected.y, target.x, target.y) <= selected.rngMax) {
-    drawForecast(G, ctx, selected, target);
-  } else {
-    const shown = selected || target || B.units.find((u) => u.id === G.hoverUnitId && u.hp > 0) || null;
-    drawUnitCard(G, ctx, shown, incoming);
-  }
+  const w = 468;
+  const foes = B.units.filter((u) => u.side === 'enemy' && u.hp > 0).length;
 
-  // Action buttons.
-  const by = 358;
+  // Objective card: mission title, objective line, storm charge.
+  card(ctx, x, 8, w, 76, '#141f31');
+  const missionTitle = B.mission.id ? `Mission ${B.mission.id}/8 — ${B.mission.name}` : B.mission.name;
+  serif(ctx, `⚔ ${missionTitle}`, x + 16, 26, 17.5, UI.cream);
+  text(ctx, B.phase === 'enemy' ? '☠ Enemy phase' : 'Your phase', x + w - 16, 26, 12.5,
+    B.phase === 'enemy' ? '#ff8fb3' : '#7ee2d8', 'right', 800);
+  const objective = objectiveText(B.mission, B).toLowerCase();
+  const objectiveSentence = objective.charAt(0).toUpperCase() + objective.slice(1);
+  text(ctx, `${objectiveSentence} · Turn ${B.turn} · Par ${B.mission.par} · ${foes} foes left`,
+    x + 16, 47, 13, '#c8d8e4', 'left', 600);
+  drawChargeInline(G, ctx, x + 16, 66, w - 32);
+
+  const target = B.units.find((u) => u.id === G.forecastId && u.hp > 0) || null;
+  const inBand = selected && target && target.side === 'enemy' && B.phase === 'player' && !selected.acted &&
+    manhattan(selected.x, selected.y, target.x, target.y) >= selected.rngMin &&
+    manhattan(selected.x, selected.y, target.x, target.y) <= selected.rngMax;
+  drawForecast(G, ctx, inBand ? selected : selected, inBand ? target : null, 90);
+  const shown = selected || target || B.units.find((u) => u.id === G.hoverUnitId && u.hp > 0) || null;
+  drawHero(G, ctx, shown, incoming, 260);
+
+  // Ability cards, 2-column grid.
   const canAct = B.phase === 'player' && selected && !selected.acted && !G.animating;
   const abilityReady = canAct && selected.cooldown === 0;
-  button(G, ctx, x, by, 148, 42, selected && selected.ability ? `✦ ${selected.ability.name}` : '✦ Ability', 'ability',
-    { disabled: !abilityReady, size: 13.5 });
-  button(G, ctx, x + 158, by, 152, 42, '⚡ CALL STRIKE', 'strike',
-    { disabled: !(B.phase === 'player' && B.charge >= 100 && !G.animating), hot: B.charge >= 100, size: 15 });
-  button(G, ctx, x + 320, by, 148, 42, '▶ END TURN', 'endTurn',
-    { disabled: B.phase !== 'player' || G.animating, hot: B.phase === 'player', size: 16 });
-  button(G, ctx, x, by + 50, 110, 38, '↩ Undo (U)', 'undo', { disabled: !G.undo || G.animating, size: 14 });
-  button(G, ctx, x + 118, by + 50, 110, 38, 'Wait', 'wait', { disabled: !canAct, size: 15 });
-  button(G, ctx, x + 236, by + 50, 110, 38, G.threat ? 'Threat ON' : 'Threat (T)', 'threat', { size: 14 });
-  button(G, ctx, x + 354, by + 50, 114, 38, `Speed ×${G.speed}`, 'speed', { size: 14 });
-
-  // Combat log with arithmetic.
-  panel(ctx, x, 456, 468, 128, '#12303f');
-  text(ctx, 'COMBAT LOG', x + 16, 474, 12, '#ffd60a', 'left', 900);
-  const lines = B.log.slice(-6);
-  lines.forEach((line, i) => {
-    text(ctx, line, x + 16, 494 + i * 15.5, 12.5, i === lines.length - 1 ? '#ffffff' : '#a8d8e8', 'left', 700);
+  const cards = [
+    { n: '1', title: 'Attack',
+      sub: selected ? `${selected.dmg} dmg · ${selected.hit}% hit · range ${selected.rngMin}-${selected.rngMax}` : 'Select a warden first',
+      action: null, disabled: !canAct },
+    { n: '2', title: selected && selected.ability ? selected.ability.name : 'Ability',
+      sub: selected && selected.ability
+        ? (selected.cooldown > 0 ? `Cooling down — ready in ${selected.cooldown} turns` : selected.ability.text)
+        : '—',
+      action: 'ability', disabled: !abilityReady },
+    { n: '3', title: 'Wait',
+      sub: selected ? (selected.moved ? 'End activation (U undoes the move)' : 'Hold position, end activation') : '—',
+      action: 'wait', disabled: !canAct },
+    { n: '4', title: G.threat ? 'Threat shown' : 'Show threat',
+      sub: 'Enemy reach and incoming damage',
+      action: 'threat', disabled: false },
+  ];
+  cards.forEach((cardDef, i) => {
+    const cx = x + (i % 2) * 238;
+    const cy = 354 + Math.floor(i / 2) * 52;
+    const armed = (cardDef.action === 'ability' && G.mode === 'ability') ||
+      (cardDef.action === 'threat' && G.threat);
+    rr(ctx, cx, cy, 230, 46, 7);
+    ctx.fillStyle = armed ? '#2a2140' : cardDef.disabled ? '#101f31' : '#12283f';
+    ctx.fill();
+    ctx.lineWidth = armed ? 2 : 1;
+    ctx.strokeStyle = armed ? '#c4a8ff' : cardDef.disabled ? 'rgba(114,137,156,.35)' : UI.goldSoft;
+    ctx.stroke();
+    text(ctx, `${cardDef.n} ·`, cx + 12, cy + 14, 13, cardDef.disabled ? UI.faint : '#d8b96a', 'left', 800);
+    serif(ctx, cardDef.title, cx + 34, cy + 14, 15.5, cardDef.disabled ? UI.faint : UI.cream);
+    const lines = wrapLines(ctx, cardDef.sub, 208, 11, 600).slice(0, 2);
+    lines.forEach((line, li) => text(ctx, line, cx + 12, lines.length > 1 ? cy + 29 + li * 12 : cy + 34, 11, UI.muted, 'left', 600));
+    if (!cardDef.disabled && cardDef.action) G.buttons.push({ x: cx, y: cy, w: 230, h: 46, action: cardDef.action });
   });
 
-  // Terrain legend.
-  panel(ctx, x, 592, 468, 118);
-  text(ctx, 'TERRAIN', x + 16, 608, 12, '#0e7c86', 'left', 900);
+  // Call the strike: the one gold commitment in the rail.
+  const strikeReady = B.phase === 'player' && B.charge >= 100 && !G.animating;
+  button(G, ctx, x, 460, w, 38,
+    B.charge >= 100 ? '⚡ Call the strike — 18 dmg, 3×3 (F)' : `⚡ Call the strike — charge ${B.charge}/100`,
+    'strike', { disabled: !strikeReady, hot: B.charge >= 100, size: 15 });
+
+  // Terrain legend, compact two columns with swatches.
+  card(ctx, x, 504, w, 68);
+  eyebrow(ctx, 'TERRAIN', x + 16, 519);
   const legend = [
-    ['#ffd970', 'HIGH +10% HIT +2 DMG'],
-    ['#e8a33d', 'COVER -20% HIT vs shots'],
-    ['#ffe45e', 'ROD end beside: +8 ⚡'],
-    ['#6fe3ff', 'WIND +10% HIT, +1 MOV'],
-    ['#57c8ef', 'BROKEN impassable · falls 8'],
-    ['#ffd60a', 'HELM seize to win'],
+    ['#d9a441', 'High ground +10% hit, +2 dmg'],
+    ['#8a6a4a', 'Cover −20% hit vs shots'],
+    ['#c98a3d', 'Storm rod — end beside: +8 ⚡'],
+    ['#8fc7d9', 'Wind lane +10% hit, +1 move'],
+    ['#41565f', 'Broken deck — impassable, falls 8'],
+    ['#e3b93c', 'Helm — seize to win'],
   ];
   legend.forEach(([color, label], i) => {
     const lx = x + 16 + (i % 2) * 232;
-    const ly = 630 + Math.floor(i / 2) * 26;
-    rr(ctx, lx, ly - 9, 18, 18, 4);
-    ctx.fillStyle = color;
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = PALETTE.deckEdge;
-    ctx.stroke();
-    text(ctx, label, lx + 26, ly, 12.5, PALETTE.ink, 'left', 800);
+    const ly = 535 + Math.floor(i / 2) * 14;
+    rr(ctx, lx, ly - 5, 11, 11, 3);
+    ctx.fillStyle = color; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(201,162,75,.5)'; ctx.stroke();
+    text(ctx, label, lx + 17, ly, 11, '#c8d8e4', 'left', 600);
+  });
+
+  // Battle log, last three lines with the newest in cream.
+  card(ctx, x, 576, w, 84, '#0a1728');
+  serif(ctx, 'Battle log', x + 16, 592, 15, UI.cream);
+  const lines = B.log.slice(-3);
+  lines.forEach((line, i) => {
+    const isLast = i === lines.length - 1;
+    text(ctx, line, x + 16, 614 + i * 17, 12.5, isLast ? UI.cream : UI.muted, 'left', isLast ? 700 : 600);
   });
 }

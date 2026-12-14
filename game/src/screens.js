@@ -148,7 +148,7 @@ export function drawCampaign(G, ctx) {
   // Boss looming over the last node.
   const boss = makeEnemy('boss', 0, 0);
   drawUnit(ctx, boss, 1186, 148, 1.3, G.time, { noHp: true });
-  outlinedText(ctx, 'CAPTAIN VEX', 1186, 208, 16, '#ffffff');
+  outlinedText(ctx, 'CAPTAIN TEMPEST', 1186, 208, 16, '#ffffff');
   // Briefing + upgrades strip.
   const mission = MISSIONS.find((m) => m.id === G.campaignSel) || MISSIONS[0];
   panel(ctx, 40, 566, 700, 128);
@@ -364,7 +364,7 @@ export function drawHelp(G, ctx) {
   panel(ctx, 150, 60, 980, 600);
   outlinedText(ctx, '⚡ HOW TO PLAY ⚡', VIEW_W / 2, 104, 40, '#0e7c86');
   const left = [
-    ['GOAL', 'Rout the boarders, defend the core, seize the helm, or drop Captain Vex.'],
+    ['GOAL', 'Rout the boarders, defend the core, seize the helm, or drop Captain Tempest.'],
     ['MOVE', 'Click an ally: blue tiles are its move (path + cost previewed). U undoes.'],
     ['ATTACK', 'Red tiles are weapon range. Hover a foe: full forecast — DMG, HIT%,'],
     ['', 'CRIT%, HP after, counterattack, terrain modifiers. Click to strike.'],

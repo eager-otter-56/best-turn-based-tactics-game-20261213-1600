@@ -177,7 +177,7 @@ test('AI target choice: finishes the wounded, advances otherwise', () => {
   const action2 = chooseEnemyAction(blankState(flatRows, [far, target]), far);
   const distAfter = Math.abs(action2.dest.x - 11) + Math.abs(action2.dest.y - 8);
   assert.ok(distAfter < 19, 'AI advances toward the squad');
-  // Hexer prefers to hex a fresh ally it cannot kill.
+  // Static Witch prefers to hex a fresh ally it cannot kill.
   const hexer = makeEnemy('hexer', 6, 4);
   const warden = makeAlly(0, 6, 6);
   const action3 = chooseEnemyAction(blankState(flatRows, [hexer, warden]), hexer);
@@ -236,12 +236,12 @@ test('determinism: same seed, same rolls; skirmish decks repeat', () => {
 
 test('initiative order and squad building with upgrades/wounds', () => {
   resetIdsForTests();
-  const units = buildSquads(MISSIONS[0], ['plating', 'coils'], ['Mara']);
+  const units = buildSquads(MISSIONS[0], ['plating', 'coils'], ['Hollis']);
   assert.equal(units.filter((u) => u.side === 'ally').length, 6);
-  const mara = units.find((u) => u.name === 'Mara');
+  const mara = units.find((u) => u.name === 'Hollis');
   assert.equal(mara.maxHp, 38 + 5 - 8, 'plating then wound');
   assert.equal(mara.dmg, 11 + 2, 'coils +2 DMG');
   const order = initiativeOrder(units);
   for (let i = 1; i < order.length; i += 1) assert.ok(order[i - 1].spd >= order[i].spd);
-  assert.equal(order[0].name, 'Juno', 'skirmisher spd 11 leads');
+  assert.equal(order[0].name, 'Lark', 'skirmisher spd 11 leads');
 });

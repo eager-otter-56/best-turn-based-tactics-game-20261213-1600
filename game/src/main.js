@@ -147,7 +147,7 @@ function checkEnd() {
   let subtitle = '';
   if (allies.length === 0) { won = false; subtitle = 'The squad is down. The fortress drifts on without you.'; }
   else if (B.core && B.core.hp <= 0) { won = false; subtitle = 'The storm core shattered — the deck breaks apart.'; }
-  else if (B.mission.objective === 'boss' && boss && boss.hp <= 0) { won = true; subtitle = 'Captain Vex is down. The boarding breaks with her.'; }
+  else if (B.mission.objective === 'boss' && boss && boss.hp <= 0) { won = true; subtitle = 'Captain Tempest is down. The boarding breaks with her.'; }
   else if (B.mission.objective === 'rout' && foes.length === 0) { won = true; subtitle = 'Deck clear. The storm, for now, is yours.'; }
   if (won === null) return false;
   finishBattle(won, subtitle);
@@ -203,14 +203,14 @@ function presentEvents(events, source) {
       sfx.miss();
       log(`${source ? source.name : '?'} → ${unit.name}: ${event.text} (${event.fc ? event.fc.hit : '?'}% HIT)`);
     } else if (event.type === 'crit') {
-      floater(unit, event.text, '#ffd60a', 58);
+      floater(unit, event.text, '#ffd60a', 27);
       burst(unit, '#ffd60a', 38);
       G.shake = Math.max(G.shake, 12);
       G.flash = Math.max(G.flash, 0.22);
       sfx.crit();
       log(`💥 CRIT! ${source.name} → ${unit.name}: ${event.dmg} DMG · HP ${unit.hp}/${unit.maxHp}`);
     } else if (event.type === 'hit') {
-      floater(unit, event.text, event.counter ? '#ff8a9e' : '#ffffff', 40);
+      floater(unit, event.text, event.counter ? '#ff8a9e' : '#ffffff', 24);
       burst(unit, unit.side === 'ally' ? '#ff8a9e' : '#ffe45e', 20);
       G.shake = Math.max(G.shake, 7);
       sfx.hit();
@@ -442,7 +442,7 @@ async function enemyPhase() {
     if (B.over || foe.hp <= 0) continue;
     G.actingId = foe.id;
     G.selectedId = foe.id;
-    // Captain Vex's storm volley every third turn.
+    // Captain Tempest's storm volley every third turn.
     if (foe.boss && B.turn % 3 === 0) {
       const allies = B.units.filter((u) => u.side === 'ally' && u.hp > 0);
       let bestTile = null;
@@ -462,7 +462,7 @@ async function enemyPhase() {
         for (const ally of allies.filter((a) => Math.abs(a.x - bestTile.x) <= 1 && Math.abs(a.y - bestTile.y) <= 1)) {
           presentEvents(applyDirectDamage(B, foe, ally, 8, '⚡'), foe);
         }
-        log('⚡ Vex calls a storm volley: 8 DMG in 3×3');
+        log('⚡ Tempest calls a storm volley: 8 DMG in 3×3');
         await sleep(420);
         if (checkEnd()) return;
         continue;
@@ -501,7 +501,7 @@ async function enemyPhase() {
       target.hexed = 1;
       floater(target, '✦ HEXED -20% HIT', '#69f0ae', 24);
       burst(target, '#69f0ae', 14);
-      log(`✦ Hexer hexes ${target.name}: -20% HIT next phase`);
+      log(`✦ Static Witch hexes ${target.name}: -20% HIT next phase`);
       sfx.miss();
       await sleep(340);
     } else if (action.kind === 'mend' && target) {
@@ -514,7 +514,7 @@ async function enemyPhase() {
       for (const ally of B.units.filter((u) => u.side === 'ally' && u.hp > 0 && manhattan(u.x, u.y, foe.x, foe.y) === 1)) {
         presentEvents(applyDirectDamage(B, foe, ally, 9, 'SLAM'), foe);
       }
-      log('💥 Brute slam: 9 DMG to every adjacent ally');
+      log('💥 Ballast Hulk slam: 9 DMG to every adjacent ally');
       await sleep(400);
     } else {
       await sleep(150);

@@ -46,6 +46,18 @@ function hexRgb(hex) {
 function mixc(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
 function pseudo(n) { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); }
 
+// Classic isometric viewpoint (user reference): azimuth 45 degrees, low
+// elevation ~33 degrees so tiles read roughly 2:1 and the deck slab's side
+// walls show, no roll, long lens. 2D labels stay upright.
+const CAM = {
+  azimuth: 45 * Math.PI / 180,
+  elevation: 33 * Math.PI / 180,
+  distance: 33.5,
+  fovy: 0.42,
+  roll: 0,
+  offset: [-0.378, 0.085],
+};
+
 // ------------------------------------------------------------- shaders
 const VERT = `
 attribute vec3 aPos; attribute vec3 aNorm; attribute vec4 aColor;
@@ -64,11 +76,18 @@ uniform vec3 uSunDir; uniform float uFlash;
 void main() {
   vec3 n = normalize(vNorm);
   float diff = max(dot(n, uSunDir), 0.0);
-  float hemi = 0.55 + 0.45 * n.y;
-  vec3 col = vColor.rgb * (0.66 * hemi + 0.72 * diff);
-  col += vColor.rgb * uFlash * 0.22;
-  float fog = smoothstep(24.0, 46.0, length(vWorld.xz));
-  col = mix(col, vec3(0.62, 0.88, 0.98), fog * 0.55);
+  float hemi = 0.34 + 0.66 * (n.y * 0.5 + 0.5);
+  vec3 warm = vec3(1.18, 1.02, 0.82) * diff;
+  vec3 fill = vec3(0.25, 0.62, 0.85) * max(dot(n, normalize(vec3(-0.6, 0.25, 0.55))), 0.0);
+  float rim = pow(1.0 - abs(n.y), 2.4) * 0.38;
+  vec3 col = vColor.rgb * (0.52 * hemi + 0.95 * warm + 0.5 * fill);
+  col += vec3(0.35, 0.85, 1.0) * rim * vColor.rgb;
+  float lum = dot(col, vec3(0.299, 0.587, 0.114));
+  col = mix(vec3(lum), col, 1.08);
+  col = (col - 0.5) * 1.05 + 0.51;
+  col += vColor.rgb * uFlash * 0.10;
+  float fog = smoothstep(26.0, 50.0, length(vWorld.xz));
+  col = mix(col, vec3(0.07, 0.24, 0.32), fog * 0.38);
   gl_FragColor = vec4(col, vColor.a);
 }`;
 const FRAG_FLAT = `
@@ -82,16 +101,16 @@ const SKY_FRAG = `
 precision mediump float;
 varying vec2 vUv; uniform float uTime; uniform float uFlash;
 void main() {
-  vec3 top = vec3(0.0, 0.52, 0.88);
-  vec3 mid = vec3(0.10, 0.80, 0.98);
-  vec3 low = vec3(1.0, 0.78, 0.45);
+  vec3 top = vec3(0.015, 0.09, 0.15);
+  vec3 mid = vec3(0.04, 0.20, 0.29);
+  vec3 low = vec3(0.09, 0.30, 0.36);
   vec3 col = mix(low, mid, smoothstep(0.0, 0.42, vUv.y));
   col = mix(col, top, smoothstep(0.42, 1.0, vUv.y));
   vec2 sunPos = vec2(0.90, 0.94);
   float d = distance(vUv * vec2(1.78, 1.0), sunPos * vec2(1.78, 1.0));
-  col += vec3(1.0, 0.82, 0.35) * pow(max(0.0, 1.0 - d), 3.0) * 0.85;
-  col += vec3(1.0, 0.95, 0.75) * smoothstep(0.055, 0.04, d);
-  col += vec3(uFlash * 0.16);
+  col += vec3(0.55, 0.75, 0.85) * pow(max(0.0, 1.0 - d), 3.0) * 0.30;
+  col += vec3(0.85, 0.95, 1.0) * smoothstep(0.055, 0.04, d) * 0.55;
+  col += vec3(uFlash * 0.07);
   gl_FragColor = vec4(col, 1.0);
 }`;
 const POINT_VERT = `
@@ -266,10 +285,10 @@ const SKIN = [hexRgb('#ffd9b3'), hexRgb('#c98d5e'), hexRgb('#8d5a3b'), hexRgb('#
 // art: shield, lance, crossbow, tall hat + orb, halo, scarf + twin blades,
 // horns, deck-gun, pauldrons, crooked hat, crowned boss with wings.
 function buildUnit(b, unit, time) {
-  const col = mixc(hexRgb(unit.color), [1, 1, 1], 0.16);
+  const col = unit.side === 'enemy' ? mixc(hexRgb(unit.color), hexRgb('#e91e63'), 0.22) : mixc(hexRgb(unit.color), hexRgb('#26a69a'), 0.10);
   const acc = hexRgb(unit.accent);
   const skin = SKIN[unit.id % SKIN.length];
-  const s = unit.boss ? 1.78 : unit.cls === 'brute' ? 1.42 : 1.24;
+  const s = unit.boss ? 1.5 : unit.cls === 'brute' ? 1.18 : 1.02;
   b.scale(s, s * 1.16, s);
   const bob = Math.sin(time * 3.2 + unit.id * 1.7) * 0.022;
   b.move(0, bob, 0);
@@ -405,8 +424,8 @@ function buildUnit(b, unit, time) {
     case 'boss': {
       // Bat wings behind.
       for (const dir of [-1, 1]) {
-        b.push(); b.move(dir * 0.42, 0.72, -0.14); b.rotZ(dir * 0.85); b.rotY(dir * 0.35);
-        b.cone(0.3, 0.95, hexRgb('#8e1040'), 4); b.pop();
+        b.push(); b.move(dir * 0.5, 0.76, -0.14); b.rotZ(dir * 0.95); b.rotY(dir * 0.35);
+        b.cone(0.36, 1.2, hexRgb('#c4005a'), 4); b.pop();
       }
       body(0.54, 0.68, col, 0.37);
       b.push(); b.move(0, 0.4, 0); b.cyl(0.29, 0.13, GOLD, 10); b.pop();
@@ -459,18 +478,23 @@ function buildDeck(b, glow, G) {
         continue;
       }
       const top = terrainTop(ch);
-      let plate = checker ? hexRgb('#eafff6') : hexRgb('#2fd8c0');
-      let side = checker ? hexRgb('#9adbc8') : hexRgb('#0e9484');
-      if (ch === 'H') { plate = hexRgb('#ffe58a'); side = hexRgb('#d99a16'); }
-      if (ch === 'W') { plate = hexRgb('#8fecff'); side = hexRgb('#1d9fd1'); }
-      if (ch === 'G') { plate = hexRgb('#ffe45e'); side = hexRgb('#d99a16'); }
-      if (ch === 'K') { plate = hexRgb('#b2ffff'); side = hexRgb('#0e7c86'); }
+      let plate = checker ? hexRgb('#4c5a54') : hexRgb('#3d4c50');
+      let side = checker ? hexRgb('#43534f') : hexRgb('#37474d');
+      if (ch === 'H') { plate = hexRgb('#a87f35'); side = hexRgb('#75571f'); }
+      if (ch === 'W') { plate = hexRgb('#5f93a8'); side = hexRgb('#40697a'); }
+      if (ch === 'G') { plate = hexRgb('#b98a34'); side = hexRgb('#75571f'); }
+      if (ch === 'K') { plate = hexRgb('#6fa8bc'); side = hexRgb('#40697a'); }
       // Extruded plate; high ground stands on a tapered pillar.
       if (ch === 'H') {
         b.push(); b.move(0, top / 2 - 0.32, 0); b.cyl(0.62, top + 0.34, hexRgb('#a97c50'), 4, 0.52); b.pop();
         b.push(); b.rotY(Math.PI / 4); b.move(0, 0, 0); b.pop();
       }
       b.push(); b.move(0, top - 0.16, 0); b.box(0.97, 0.32, 0.97, side, 1, plate); b.pop();
+      // Copper seam frame: tile boundaries count, and the deck reads as
+      // riveted fortress plating rather than a pale checkerboard.
+      for (const [dx, dz, w, d] of [[0, -0.485, 1, 0.03], [0, 0.485, 1, 0.03], [-0.485, 0, 0.03, 1], [0.485, 0, 0.03, 1]]) {
+        b.push(); b.move(dx, top + 0.004, dz); b.box(w, 0.012, d, hexRgb('#8a5a34')); b.pop();
+      }
       // Brass corner rivets on the plate top.
       for (const [dx, dz] of [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]]) {
         b.push(); b.move(dx, top + 0.012, dz); b.cyl(0.035, 0.025, GOLD, 7); b.pop();
@@ -485,12 +509,12 @@ function buildDeck(b, glow, G) {
         }
       } else if (ch === 'C') {
         // Cargo crate tucked to the back corner so a unit can share the tile.
-        b.push(); b.move(-0.22, top + 0.19, -0.24); b.rotY(0.14);
-        b.box(0.44, 0.38, 0.44, hexRgb('#c97a1d'), 1, hexRgb('#f7b955'));
-        b.push(); b.move(0, 0, 0.23); b.rotZ(0.72); b.box(0.56, 0.06, 0.02, hexRgb('#7a4a00')); b.pop();
-        b.push(); b.move(0, 0, 0.23); b.rotZ(-0.72); b.box(0.56, 0.06, 0.02, hexRgb('#7a4a00')); b.pop();
+        b.push(); b.move(-0.26, top + 0.15, -0.27); b.rotY(0.14);
+        b.box(0.36, 0.3, 0.36, hexRgb('#5d7d84'), 1, hexRgb('#d9a441'));
+        b.push(); b.move(0, 0, 0.19); b.rotZ(0.72); b.box(0.44, 0.05, 0.02, GOLD); b.pop();
+        b.push(); b.move(0, 0, 0.19); b.rotZ(-0.72); b.box(0.44, 0.05, 0.02, GOLD); b.pop();
         b.pop();
-        b.push(); b.move(0.31, top + 0.1, -0.31); b.box(0.24, 0.2, 0.24, hexRgb('#a85f14'), 1, hexRgb('#e8a33d')); b.pop();
+        b.push(); b.move(0.33, top + 0.08, -0.33); b.box(0.19, 0.16, 0.19, hexRgb('#4a6a72'), 1, hexRgb('#c9932e')); b.pop();
       } else if (ch === 'W') {
         // Animated wind chevrons sliding across the lane.
         const slide = ((time * 0.9 + x * 0.23) % 1) - 0.5;
@@ -522,10 +546,17 @@ function buildDeck(b, glow, G) {
   const W = COLS, D = ROWS;
   for (const [dx, dz, w, d] of [[0, -D / 2 - 0.06, W + 0.24, 0.14], [0, D / 2 + 0.06, W + 0.24, 0.14],
       [-W / 2 - 0.06, 0, 0.14, D + 0.24], [W / 2 + 0.06, 0, 0.14, D + 0.24]]) {
-    b.push(); b.move(dx, -0.1, dz); b.box(w, 0.3, d, BRASS, 1, GOLD); b.pop();
+    b.push(); b.move(dx, -0.1, dz); b.box(w, 0.3, d, hexRgb('#6e4a26'), 1, hexRgb('#a8732f')); b.pop();
   }
-  b.push(); b.move(0, -0.85, 0); b.scale(1, 1, D / W); b.cyl(W * 0.52, 1.15, hexRgb('#0e6b7a'), 4, W * 0.71); b.pop();
-  b.push(); b.move(0, -2.0, 0); b.rotZ(Math.PI); b.scale(1, 1, D / W); b.cone(W * 0.34, 1.5, hexRgb('#5b3d26'), 4); b.pop();
+  // Thick extruded slab under the deck (reference look): flat bottom,
+  // layered strata walls ~1.7 tiles deep, darker than the tile tops so the
+  // fortress floats over the dark background.
+  b.push(); b.move(0, -1.15, 0); b.box(W + 0.24, 1.7, D + 0.24, hexRgb('#4a3a2c'), 1, hexRgb('#3a2e22')); b.pop();
+  for (const [sy, sc] of [[-0.72, '#5d4a36'], [-1.28, '#3d2f23'], [-1.78, '#54402e']]) {
+    b.push(); b.move(0, sy, 0); b.box(W + 0.34, 0.16, D + 0.34, hexRgb(sc), 1, hexRgb(sc)); b.pop();
+  }
+  // Teal keel fin under the slab centre, storm-fortress identity.
+  b.push(); b.move(0, -2.35, 0); b.rotZ(Math.PI); b.scale(1, 1, D / W); b.cone(W * 0.3, 0.8, hexRgb('#0e5a68'), 4); b.pop();
   // Corner pylons with glowing orbs.
   for (const [dx, dz] of [[-W / 2, -D / 2], [W / 2, -D / 2], [-W / 2, D / 2], [W / 2, D / 2]]) {
     b.push(); b.move(dx, 0.35, dz); b.cyl(0.09, 1.1, BRASS, 7, 0.05); b.pop();
@@ -552,19 +583,19 @@ function buildDeck(b, glow, G) {
 function buildScenery(b, glow, G) {
   const time = G.time;
   // Cloud sea: flattened low-poly blobs drifting under and around the deck.
-  for (let i = 0; i < 64; i += 1) {
+  for (let i = 0; i < 40; i += 1) {
     const ang = pseudo(i * 3 + 1) * Math.PI * 2;
-    const rad = 8.5 + pseudo(i * 5 + 2) * 15;
+    const rad = 11 + pseudo(i * 5 + 2) * 16;
     const drift = time * (0.14 + pseudo(i) * 0.2);
     const cx = Math.cos(ang) * rad + Math.sin(drift + i) * 0.8;
     const cz = Math.sin(ang) * rad * 0.78 + 1.5;
-    const cy = -3.4 - pseudo(i * 7) * 2.6 + Math.sin(time * 0.5 + i * 1.7) * 0.22;
-    const r = 1.5 + pseudo(i * 11) * 2.3;
+    const cy = -4.4 - pseudo(i * 7) * 2.6 + Math.sin(time * 0.5 + i * 1.7) * 0.22;
+    const r = 1.2 + pseudo(i * 11) * 1.8;
     const warm = pseudo(i * 13) > 0.55;
     b.push(); b.move(cx, cy, cz); b.scale(1.35, 0.34, 1);
-    b.sphere(r, warm ? hexRgb('#fff1d6') : hexRgb('#eaf9ff'), 9, 6); b.pop();
+    b.sphere(r, warm ? hexRgb('#2c4248') : hexRgb('#1e3a44'), 9, 6); b.pop();
     b.push(); b.move(cx + r * 0.75, cy + 0.14, cz + 0.3); b.scale(1.2, 0.3, 1);
-    b.sphere(r * 0.62, hexRgb('#ffffff'), 8, 5); b.pop();
+    b.sphere(r * 0.62, hexRgb('#2a4c56'), 8, 5); b.pop();
   }
   // Distant floating islands with cloud waterfalls and tiny rods.
   for (let i = 0; i < 7; i += 1) {
@@ -576,23 +607,23 @@ function buildScenery(b, glow, G) {
     const w = 1.6 + pseudo(i + 80) * 1.7;
     b.push(); b.move(ix, iy, iz);
     b.push(); b.move(0, -w * 0.75, 0); b.rotZ(Math.PI); b.cone(w * 0.72, w * 1.5, hexRgb('#7a5636'), 7); b.pop();
-    b.push(); b.cyl(w, 0.34, hexRgb('#14a58f'), 9, w * 1.04); b.pop();
-    b.push(); b.move(0, 0.2, 0); b.disc(w * 0.96, hexRgb('#a9ecd2')); b.pop();
+    b.push(); b.cyl(w, 0.34, hexRgb('#3d5f52'), 9, w * 1.04); b.pop();
+    b.push(); b.move(0, 0.2, 0); b.disc(w * 0.96, hexRgb('#557d68')); b.pop();
     b.push(); b.move(w * 0.4, 0.75, 0); b.cyl(0.05, 1.1, BRASS, 6); b.pop();
     glow.push(); glow.move(ix + w * 0.4, iy + 1.4, iz); glow.sphere(0.17, hexRgb('#ffe45e'), 9, 6, 0.9); glow.pop();
     // Waterfall of cloud pouring off the rim.
-    b.push(); b.move(-w * 0.55, -1.5, 0.2); b.scale(0.55, 1.6, 0.55);
-    b.sphere(0.75, hexRgb('#f4fcff'), 8, 6, 0.75); b.pop();
+    glow.push(); glow.move(ix - w * 0.55, iy - 1.5, iz + 0.2); glow.scale(0.55, 1.6, 0.55);
+    glow.sphere(0.75, hexRgb('#9fd0e0'), 8, 6, 0.45); glow.pop();
     b.pop();
   }
   // Rain streaks around the deck, heavier with storm charge.
   const storm = G.battle ? G.battle.charge / 100 : 0.5;
-  const drops = Math.floor(50 + storm * 130);
+  const drops = Math.floor(26 + storm * 70);
   for (let i = 0; i < drops; i += 1) {
     const x = (pseudo(i + 120) - 0.5) * 26;
     const z = (pseudo(i + 200) - 0.5) * 20;
     const y = 6 - ((pseudo(i + 300) * 9 + time * 7.5) % 9.5);
-    glow.push(); glow.move(x, y, z); glow.rotZ(0.16); glow.box(0.012, 0.34, 0.012, hexRgb('#cdf5ff'), 0.5); glow.pop();
+    glow.push(); glow.move(x, y, z); glow.rotZ(0.16); glow.box(0.016, 0.42, 0.016, hexRgb('#aef4ff'), 0.7); glow.pop();
   }
 }
 
@@ -622,7 +653,15 @@ function buildOverlays(b, glow, G, camPos) {
 
   if (G.threat) {
     for (const t of threatTiles(B).values()) {
-      tileGlow(glow, t.x, t.y, tileAt(B, t.x, t.y), hexRgb('#ff2d78'), 0.24, 0.06);
+      const ch = tileAt(B, t.x, t.y);
+      tileGlow(glow, t.x, t.y, ch, hexRgb('#ff2d78'), 0.30, 0.06);
+      // Diagonal hatching: threat reads even where fills overlap ranges.
+      const [wx, wz] = tileWorld(t.x, t.y);
+      for (const off of [-0.24, 0, 0.24]) {
+        glow.push(); glow.move(wx + off, terrainTop(ch) + 0.045, wz - off); glow.rotY(Math.PI / 4);
+        glow.quad([-0.3, 0, 0.035], [0.3, 0, 0.035], [0.3, 0, -0.035], [-0.3, 0, -0.035], hexRgb('#ff2d78'), 0.55);
+        glow.pop();
+      }
     }
   }
   if (G.mode === 'strike' && G.hover) {
@@ -649,8 +688,8 @@ function buildOverlays(b, glow, G, camPos) {
       for (const node of reach.values()) {
         if (node.x === selected.x && node.y === selected.y) continue;
         const ch = tileAt(B, node.x, node.y);
-        tileGlow(glow, node.x, node.y, ch, hexRgb('#005aff'), 0.5 + pulse * 0.24, 0.015);
-        tileFrame(glow, node.x, node.y, ch, hexRgb('#7dd7ff'), 0.9);
+        tileGlow(glow, node.x, node.y, ch, hexRgb('#1e6bff'), 0.66 + pulse * 0.2, 0.015);
+        tileFrame(glow, node.x, node.y, ch, hexRgb('#ffffff'), 0.95, 0.02, 0.045);
         const [wx, wz] = tileWorld(node.x, node.y);
         glow.push(); glow.move(wx, terrainTop(ch) + 0.04, wz); glow.disc(0.07, hexRgb('#ffffff'), 0.95, 12); glow.pop();
       }
@@ -660,7 +699,7 @@ function buildOverlays(b, glow, G, camPos) {
         const d = manhattan(selected.x, selected.y, x, y);
         if (d >= selected.rngMin && d <= selected.rngMax) {
           const ch = tileAt(B, x, y);
-          tileGlow(glow, x, y, ch, hexRgb('#ff0046'), 0.32 + pulse * 0.18, 0.05);
+          tileGlow(glow, x, y, ch, hexRgb('#ff1744'), 0.42 + pulse * 0.16, 0.05);
           tileFrame(glow, x, y, ch, hexRgb('#ff1744'), 0.95, 0.045, 0.07);
         }
       }
@@ -690,6 +729,39 @@ function buildOverlays(b, glow, G, camPos) {
     tileFrame(glow, cursor.x, cursor.y, tileAt(B, cursor.x, cursor.y), hexRgb('#ffffff'), 0.95, 0.01, 0.05);
   }
 
+  // Signature: copper conduits run from every storm rod to its four
+  // neighbouring tiles — the deck is visibly wired, rods feed the charge.
+  const rodTiles = [];
+  for (let y = 0; y < ROWS; y += 1) for (let x = 0; x < COLS; x += 1) {
+    if (tileAt(B, x, y) !== 'R') continue;
+    rodTiles.push([x, y]);
+    const [wx, wz] = tileWorld(x, y);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx; const ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) continue;
+      const [ex, ez] = tileWorld(nx, ny);
+      const ey = terrainTop(tileAt(B, nx, ny)) + 0.05;
+      glow.ribbon([[wx, 0.32, wz], [(wx + ex) / 2, 0.1, (wz + ez) / 2], [ex, ey, ez]],
+        0.035, hexRgb('#c98a3d'), 0.55, camPos);
+      glow.push(); glow.move(ex, ey, ez); glow.disc(0.06, hexRgb('#e8a84d'), 0.7, 10); glow.pop();
+    }
+  }
+  // Charged strike preview: a faint branching arc from the nearest rod
+  // to the forecast target — where the lightning will route.
+  const fcUnit = B.units.find((u) => u.id === G.forecastId && u.hp > 0) || null;
+  if (B.charge >= 100 && fcUnit && rodTiles.length && B.phase === 'player') {
+    let best = rodTiles[0]; let bestD = 1e9;
+    for (const [rx, ry] of rodTiles) {
+      const d = Math.abs(rx - fcUnit.x) + Math.abs(ry - fcUnit.y);
+      if (d < bestD) { bestD = d; best = [rx, ry]; }
+    }
+    const [ax, az] = tileWorld(best[0], best[1]);
+    const [bx2, bz] = tileWorld(fcUnit.px, fcUnit.py);
+    const mid = [(ax + bx2) / 2 + 0.3, 1.9, (az + bz) / 2 - 0.2];
+    glow.ribbon([[ax, 1.1, az], mid, [bx2, 1.15, bz]], 0.032, hexRgb('#ffd60a'), 0.42, camPos);
+    glow.ribbon([mid, [mid[0] + 0.55, 1.25, mid[2] + 0.4]], 0.03, hexRgb('#ffd60a'), 0.35, camPos);
+  }
+
   // Units: aura ring, blob shadow, figure, selection pillar.
   const sorted = B.units.filter((u) => u.hp > 0).slice().sort((a, c) => a.py - c.py);
   for (const unit of sorted) {
@@ -698,17 +770,20 @@ function buildOverlays(b, glow, G, camPos) {
     const isSel = G.selectedId === unit.id || G.actingId === unit.id;
     const dim = unit.side === 'ally' && unit.acted && B.phase === 'player';
     // Blob shadow + coloured aura ring.
-    glow.push(); glow.move(wx + 0.05, baseY + 0.02, wz + 0.05); glow.disc(0.34, hexRgb('#04283c'), 0.42, 20); glow.pop();
+    glow.push(); glow.move(wx + 0.05, baseY + 0.02, wz + 0.05); glow.disc(0.36, hexRgb('#02182b'), 0.5, 20); glow.pop();
     const auraPulse = 1 + Math.sin(time * 4.4 + unit.id * 1.3) * 0.07;
-    glow.push(); glow.move(wx, baseY + 0.035, wz);
-    glow.ring(0.3 * auraPulse, 0.42 * auraPulse, unit.side === 'ally' ? hexRgb('#00e1eb') : hexRgb('#ff1e73'), dim ? 0.4 : 0.92, 28);
+    glow.push(); glow.move(wx, baseY + 0.03, wz);
+    glow.ring(0.30 * auraPulse, 0.44 * auraPulse, unit.side === 'ally' ? hexRgb('#00e5ff') : hexRgb('#ff0077'), dim ? 0.25 : 0.4, 28);
+    glow.pop();
+    glow.push(); glow.move(wx, baseY + 0.04, wz);
+    glow.ring(0.32 * auraPulse, 0.42 * auraPulse, unit.side === 'ally' ? hexRgb('#00e1eb') : hexRgb('#ff1e73'), dim ? 0.4 : 0.98, 28);
     glow.pop();
     if (isSel) {
       glow.push(); glow.move(wx, baseY + 0.045, wz);
       glow.ring(0.44, 0.52, GOLD, 0.95, 32, Math.PI * 1.5, -time * 2.2); glow.pop();
       // Light pillar.
       glow.push(); glow.move(wx, baseY + 1.05, wz);
-      glow.cyl(0.3, 2.1, hexRgb('#ffe26e'), 14, 0.16, 0.3); glow.pop();
+      glow.cyl(0.19, 2.1, hexRgb('#ffe26e'), 14, 0.09, 0.16); glow.pop();
       for (let i = 0; i < 6; i += 1) {
         const my = baseY + 0.15 + ((time * 0.9 + i * 0.37) % 1.9);
         glow.push(); glow.move(wx + Math.sin(time * 3 + i * 2.2) * 0.16, my, wz);
@@ -717,7 +792,7 @@ function buildOverlays(b, glow, G, camPos) {
     }
     b.push();
     b.move(wx, baseY + 0.03, wz);
-    b.rotY(unit.side === 'ally' ? -0.32 : 0.32);
+    b.rotY(CAM.azimuth + (unit.side === 'ally' ? -0.16 : 0.16));
     if (dim) b.scale(0.96, 0.92, 0.96);
     buildUnit(b, unit, time);
     b.pop();
@@ -727,7 +802,7 @@ function buildOverlays(b, glow, G, camPos) {
       if (d >= selected.rngMin && d <= selected.rngMax) {
         const fc = forecast(B, selected, unit);
         if (fc.lethal || fc.critLethal) {
-          glow.push(); glow.move(wx, baseY + 1.62 + Math.sin(time * 6) * 0.05, wz);
+          glow.push(); glow.move(wx, baseY + 1.42 + Math.sin(time * 6) * 0.05, wz);
           glow.rotY(time * 3); glow.octa(0.13, hexRgb('#e8002d'), 0.96); glow.pop();
         }
       }
@@ -780,12 +855,12 @@ function buildEffects(glow, points, G, camPos) {
     const top = terrainTop(tileAt(G.battle, Math.round(tx), Math.round(ty)));
     const pts = boltPoints(wx, top + 0.1, bolt.seed + Math.floor(age * 24));
     for (const p of pts) p[2] += wz;
-    const w = (bolt.width || 5) * 0.016;
+    const w = (bolt.width || 5) * 0.03;
     glow.ribbon(pts, w * 3.2, hexRgb('#ffbe00'), 0.4, camPos);
     glow.ribbon(pts, w * 1.7, hexRgb('#ffd60a'), 0.9, camPos);
     glow.ribbon(pts, w * 0.8, hexRgb('#ffffff'), 1, camPos);
     // Branches forking off the main channel.
-    for (let i = 2; i < pts.length - 2; i += 2) {
+    for (let i = 1; i < pts.length - 1; i += 1) {
       const [bx, by, bz] = pts[i];
       const dir = pseudo(bolt.seed * 29 + i * 3) > 0.5 ? 1 : -1;
       const len = 0.6 + pseudo(bolt.seed + i * 11) * 0.9;
@@ -794,7 +869,18 @@ function buildEffects(glow, points, G, camPos) {
     }
     // Impact flash.
     const a = 1 - age / 0.45;
-    glow.push(); glow.move(wx, top + 0.16, wz); glow.sphere(0.34 * a + 0.1, hexRgb('#fff8be'), 12, 8, 0.75 * a); glow.pop();
+    glow.push(); glow.move(wx, top + 0.16, wz); glow.sphere(0.26 * a + 0.07, hexRgb('#fff8be'), 12, 8, 0.5 * a); glow.pop();
+    const rr2 = 0.25 + (1 - a) * 1.5;
+    glow.push(); glow.move(wx, top + 0.07, wz);
+    glow.ring(rr2 * 0.8, rr2, hexRgb('#ffd60a'), a * 0.95, 36); glow.pop();
+    for (let i = 0; i < 14; i += 1) {
+      const ang = pseudo(bolt.seed * 7 + i * 19) * Math.PI * 2;
+      const dist = (1 - a) * (0.5 + pseudo(i * 23 + bolt.seed) * 1.1);
+      points.push({
+        p: [wx + Math.cos(ang) * dist, top + 0.15 + Math.sin((1 - a) * Math.PI) * (0.5 + pseudo(i * 31) * 0.9), wz + Math.sin(ang) * dist],
+        c: i % 3 ? hexRgb('#ffd60a') : hexRgb('#ffffff'), a, s: 3.4,
+      });
+    }
   }
   // Storm-rod crackle arcs.
   const frame = Math.floor(time * 9);
@@ -802,7 +888,7 @@ function buildEffects(glow, points, G, camPos) {
     for (let x = 0; x < COLS; x += 1) {
       if (tileAt(G.battle, x, y) !== 'R') continue;
       const [wx, wz] = tileWorld(x, y);
-      for (let i = 0; i < 3; i += 1) {
+      for (let i = 0; i < 4; i += 1) {
         const ang = pseudo(frame * 3 + x * 17 + i * 31) * Math.PI * 2;
         const reach = pseudo(frame + x * 7 + i * 13) > 0.55 ? 1.05 : 0.5;
         const ex = wx + Math.cos(ang) * reach;
@@ -810,7 +896,7 @@ function buildEffects(glow, points, G, camPos) {
         const ey = 1.1 + Math.sin(ang * 2) * 0.3;
         glow.ribbon([[wx, 1.1, wz],
           [(wx + ex) / 2 + (pseudo(frame + i) - 0.5) * 0.3, (1.1 + ey) / 2 + 0.14, (wz + ez) / 2],
-          [ex, ey, ez]], 0.022, hexRgb('#ffd60a'), 0.85, camPos);
+          [ex, ey, ez]], 0.038, hexRgb('#ffe45e'), 1, camPos);
       }
     }
   }
@@ -848,7 +934,7 @@ function buildEffects(glow, points, G, camPos) {
     const lx = -16 + pseudo(cycle * 3 + 1) * 32;
     const pts = boltPoints(lx, -2.5, cycle * 7 + 3, 15);
     for (const p of pts) p[2] -= 17;
-    glow.ribbon(pts, 0.09, hexRgb('#ffd60a'), 0.75, camPos);
+    glow.ribbon(pts, 0.15, hexRgb('#ffd60a'), 0.9, camPos);
     glow.ribbon(pts, 0.04, hexRgb('#ffffff'), 0.95, camPos);
   }
 }
@@ -860,7 +946,7 @@ export class Board3D {
     this.ok = false;
     this.mvp = null;
     this.camPos = [0, 13, 12];
-    this.offset = [-0.345, -0.055];
+    this.offset = CAM.offset;
     try {
       const gl = canvas.getContext('webgl', { antialias: true, alpha: false }) ||
         canvas.getContext('experimental-webgl');
@@ -883,17 +969,32 @@ export class Board3D {
 
   camera(G) {
     // Slow sway in live play; frozen shot scenes pin time, so this is still.
-    const sway = G.shotMode ? 0 : Math.sin(G.time * 0.22) * 0.55;
+    // Classic isometric: azimuth 45 degrees, elevation 33 degrees, no roll,
+    // long lens (near-ortho); slab walls visible under the deck.
+    const sway = G.shotMode ? 0 : Math.sin(G.time * 0.22) * 0.35;
     const shakeX = G.shake > 0 ? (pseudo(Math.floor(G.time * 60)) - 0.5) * G.shake * 0.012 : 0;
     const shakeY = G.shake > 0 ? (pseudo(Math.floor(G.time * 60) + 9) - 0.5) * G.shake * 0.01 : 0;
-    const eye = [sway + shakeX, 12.5 + shakeY, 14.3];
-    const center = [0, -0.75, 0.15];
-    const proj = perspective(0.60, VIEW_W / VIEW_H, 0.1, 90);
-    const view = lookAt(eye, center, [0, 1, 0]);
+    const horiz = CAM.distance * Math.cos(CAM.elevation);
+    const eye = [
+      horiz * Math.sin(CAM.azimuth) + Math.cos(CAM.azimuth) * sway + shakeX,
+      CAM.distance * Math.sin(CAM.elevation) + shakeY,
+      horiz * Math.cos(CAM.azimuth) - Math.sin(CAM.azimuth) * sway,
+    ];
+    const center = [0, -0.3, 0];
+    // Rolled view basis, stored so pick() inverts exactly what is drawn.
+    const z = norm3(sub3(eye, center));
+    const x0 = norm3(cross3([0, 1, 0], z));
+    const y0 = cross3(z, x0);
+    const cr = Math.cos(CAM.roll);
+    const sr = Math.sin(CAM.roll);
+    this.viewRight = x0.map((v, i) => v * cr + y0[i] * sr);
+    this.viewUp = y0.map((v, i) => v * cr - x0[i] * sr);
+    const proj = perspective(CAM.fovy, VIEW_W / VIEW_H, 0.1, 120);
+    const view = lookAt(eye, center, this.viewUp);
     this.camPos = eye;
     this.eye = eye;
     this.center = center;
-    this.fovy = 0.60;
+    this.fovy = CAM.fovy;
     this.mvp = mul4(proj, view);
     return this.mvp;
   }
@@ -1034,8 +1135,8 @@ export class Board3D {
     const ndcX = (point.x / VIEW_W) * 2 - 1 - this.offset[0];
     const ndcY = 1 - (point.y / VIEW_H) * 2 - this.offset[1];
     const fwd = norm3(sub3(this.center, this.eye));
-    const right = norm3(cross3(fwd, [0, 1, 0]));
-    const up = cross3(right, fwd);
+    const right = this.viewRight || norm3(cross3(fwd, [0, 1, 0]));
+    const up = this.viewUp || cross3(right, fwd);
     const tanV = Math.tan(this.fovy / 2);
     const tanH = tanV * (VIEW_W / VIEW_H);
     const ray = norm3([

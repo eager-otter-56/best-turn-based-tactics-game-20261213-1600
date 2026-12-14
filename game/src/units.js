@@ -28,7 +28,7 @@ export function makeEnemy(kind, x, y, scale = 0) {
   const base = ENEMY_KINDS[kind];
   const bonusHp = scale * 2;
   return {
-    id: nextId++, side: 'enemy', cls: kind, name: kind === 'boss' ? 'Vex' : base.title,
+    id: nextId++, side: 'enemy', cls: kind, name: kind === 'boss' ? 'Captain Tempest' : base.title,
     title: base.title, icon: base.icon, x, y, px: x, py: y,
     hp: base.hp + bonusHp, maxHp: base.hp + bonusHp, move: base.move,
     rngMin: base.rngMin, rngMax: base.rngMax, dmg: base.dmg + (scale >= 3 ? 1 : 0),

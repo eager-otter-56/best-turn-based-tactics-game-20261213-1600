@@ -39,9 +39,9 @@ WebAudio-synthesised. Without WebGL it falls back to a flat 2D board.
   (heals allies in range, Mend 14), Skirmisher (flanking +4 DMG/+15% CRIT,
   Slipstream dash).
 - **5 enemy kinds** with scored AI (advance, focus the wounded, use cover
-  and high ground, avoid the squad's reach): Rusher, Deckshot, Brute
-  (adjacent slam), Hexer (hexes −20% HIT, mends its side), and boss
-  **Captain Vex** (storm volley every 3rd turn, enrages below half HP).
+  and high ground, avoid the squad's reach): Squall Runner, Gale Gunner, Ballast Hulk
+  (adjacent slam), Static Witch (hexes −20% HIT, mends its side), and boss
+  **Captain Tempest** (storm volley every 3rd turn, enrages below half HP).
 - **8 campaign missions** on 12×9 decks — rout, defend the storm core,
   seize the helm, boss fight — with a route map, 1–3 stars per mission,
   a 1-of-3 squad upgrade draft after every win (8 upgrades), wounded

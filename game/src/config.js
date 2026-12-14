@@ -43,7 +43,7 @@ export const ALLY_CLASSES = {
   lancer: {
     title: 'Lancer', icon: 'LN', hp: 30, move: 5, rngMin: 1, rngMax: 2, dmg: 12,
     hit: 86, crit: 15, def: 2, spd: 8, color: '#12805c', accent: '#ffe45e',
-    ability: { name: 'Piercing Line', kind: 'enemy', cooldown: 3, text: 'Range-2 strike that also hits the foe behind for 8' },
+    ability: { name: 'Piercing Line', kind: 'enemy', cooldown: 3, text: 'Range-2 strike; the foe behind takes 8' },
     blurb: 'Reach 2. Pokes over cover and through ranks.',
   },
   arbalist: {
@@ -73,38 +73,39 @@ export const ALLY_CLASSES = {
 };
 
 // The named squad. Names are ours; classes carry the numbers.
+// Storm-crew names: rigging, weather and deck gear, not stock fantasy.
 export const SQUAD = [
-  { cls: 'warden', name: 'Mara' },
-  { cls: 'lancer', name: 'Ivo' },
-  { cls: 'arbalist', name: 'Sable' },
-  { cls: 'stormcaller', name: 'Noor' },
-  { cls: 'mender', name: 'Pell' },
-  { cls: 'skirmisher', name: 'Juno' },
+  { cls: 'warden', name: 'Hollis' },
+  { cls: 'lancer', name: 'Vane' },
+  { cls: 'arbalist', name: 'Tern' },
+  { cls: 'stormcaller', name: 'Isolde' },
+  { cls: 'mender', name: 'Becket' },
+  { cls: 'skirmisher', name: 'Lark' },
 ];
 
 export const ENEMY_KINDS = {
   rusher: {
-    title: 'Rusher', icon: 'RU', hp: 22, move: 5, rngMin: 1, rngMax: 1, dmg: 9,
+    title: 'Squall Runner', icon: 'SR', hp: 22, move: 5, rngMin: 1, rngMax: 1, dmg: 9,
     hit: 82, crit: 10, def: 1, spd: 10, color: '#d81b60', accent: '#ffd60a',
-    blurb: 'Fast boarder. Runs at your weakest ally.',
+    blurb: 'Fast boarder riding the gust. Runs at your weakest ally.',
   },
   shooter: {
-    title: 'Deckshot', icon: 'DS', hp: 20, move: 4, rngMin: 2, rngMax: 3, dmg: 10,
+    title: 'Gale Gunner', icon: 'GG', hp: 20, move: 4, rngMin: 2, rngMax: 3, dmg: 10,
     hit: 80, crit: 12, def: 1, spd: 7, color: '#ad1457', accent: '#ffffff',
     blurb: 'Ranged 2-3. Keeps its distance and uses cover.',
   },
   brute: {
-    title: 'Brute', icon: 'BR', hp: 40, move: 3, rngMin: 1, rngMax: 1, dmg: 14,
+    title: 'Ballast Hulk', icon: 'BH', hp: 40, move: 3, rngMin: 1, rngMax: 1, dmg: 14,
     hit: 78, crit: 8, def: 3, spd: 4, color: '#8e1040', accent: '#ff8a5c',
-    blurb: 'Slow wall of muscle. Slam hits everyone adjacent.',
+    blurb: 'Ballast-iron wall of muscle. Slam hits everyone adjacent.',
   },
   hexer: {
-    title: 'Hexer', icon: 'HX', hp: 19, move: 4, rngMin: 1, rngMax: 3, dmg: 7,
+    title: 'Static Witch', icon: 'SW', hp: 19, move: 4, rngMin: 1, rngMax: 3, dmg: 7,
     hit: 84, crit: 5, def: 0, spd: 8, color: '#7b1fa2', accent: '#69f0ae',
-    blurb: 'Support: hexes allies (-20% HIT) and mends its own side.',
+    blurb: 'Support: static-hexes allies (-20% HIT), mends its own side.',
   },
   boss: {
-    title: 'CAPTAIN VEX', icon: 'VX', hp: 78, move: 4, rngMin: 1, rngMax: 2, dmg: 16,
+    title: 'Boarding Captain', icon: 'CT', hp: 78, move: 4, rngMin: 1, rngMax: 2, dmg: 16,
     hit: 86, crit: 15, def: 4, spd: 9, color: '#c21807', accent: '#ffd60a',
     blurb: 'The boarder captain. Enrages below half HP: +4 DMG.',
   },

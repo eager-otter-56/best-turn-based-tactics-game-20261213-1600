@@ -123,8 +123,8 @@ export const MISSIONS = [
     enemies: [['rusher', 0, 0], ['brute', 11, 2], ['shooter', 5, 0], ['rusher', 11, 8], ['rusher', 0, 8], ['hexer', 11, 5], ['shooter', 6, 0], ['brute', 0, 5], ['rusher', 6, 2]],
   },
   {
-    id: 8, name: 'Captain Vex', objective: 'boss', par: 9,
-    briefing: 'Vex herself, on the breaking crown deck. End the boarding.',
+    id: 8, name: 'Captain Tempest', objective: 'boss', par: 9,
+    briefing: 'Tempest herself, on the breaking crown deck. End the boarding.',
     rows: [
       '....HHHH....',
       '..C.HHHH.C..',
@@ -144,7 +144,7 @@ export const MISSIONS = [
 export function objectiveText(mission, state) {
   const foes = state ? state.units.filter((u) => u.side === 'enemy' && u.hp > 0).length : mission.enemies.length;
   if (mission.objective === 'rout') return `ROUT ALL ${foes}`;
-  if (mission.objective === 'boss') return 'DEFEAT CAPTAIN VEX';
+  if (mission.objective === 'boss') return 'DEFEAT CAPTAIN TEMPEST';
   if (mission.objective === 'seize') return 'SEIZE THE HELM';
   const left = Math.max(0, mission.defendTurns - (state ? state.turn - 1 : 0));
   return `DEFEND CORE · ${left} TURNS`;
