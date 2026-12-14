@@ -142,7 +142,7 @@ function finishBattle(won, subtitle) {
     won, subtitle, stars, turns: B.turn, kills, dealt, standing,
     shots: B.stats.allyShots, hits: B.stats.allyHits,
     accuracy: B.stats.allyShots ? Math.round((100 * B.stats.allyHits) / B.stats.allyShots) : 100,
-    strikes: B.stats.strikes, mvp: mvp.name, mvpUnit: mvp,
+    strikes: B.stats.strikes, mvp: mvp.name, mvpUnit: mvp, squadUnits: allies,
     mvpLine: `${mvp.title} · ${mvp.dealt} DMG · ${mvp.kills} kills${mvp.healed ? ` · ${mvp.healed} healed` : ''}`,
     nextMission: B.mode === 'campaign' && B.mission.id < MISSIONS.length,
   };
@@ -153,6 +153,11 @@ function finishBattle(won, subtitle) {
       G.save.stars[B.mission.id] = Math.max(G.save.stars[B.mission.id] || 0, stars);
       G.campaignSel = Math.min(MISSIONS.length, B.mission.id + 1);
       G.pendingUpgrade = B.mission.id < MISSIONS.length;
+      // Pre-roll the draft so the victory screen can preview the same 1-of-3.
+      if (G.pendingUpgrade) {
+        const rng = makeRng(`upgrade-${G.save.upgrades.length}-${B.mission.id}`);
+        G.upgradeChoices = rng.shuffle(UPGRADES.map((u) => u.id)).slice(0, 3);
+      }
     }
     persist();
   }

@@ -21,23 +21,37 @@ export function rr(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+// Bright interior, deep navy-teal contrast frame with gold trim: the frame
+// gives the polish rivals get from dark UI without darkening the game.
 export function panel(ctx, x, y, w, h, fill = PALETTE.panel) {
   ctx.save();
-  ctx.shadowColor = 'rgba(8,80,100,.45)';
-  ctx.shadowBlur = 14;
-  ctx.shadowOffsetY = 4;
-  rr(ctx, x, y, w, h, 14);
-  ctx.fillStyle = fill;
+  ctx.shadowColor = 'rgba(4,40,60,.55)';
+  ctx.shadowBlur = 16;
+  ctx.shadowOffsetY = 5;
+  rr(ctx, x - 3, y - 3, w + 6, h + 6, 17);
+  const frame = ctx.createLinearGradient(x, y - 3, x, y + h + 3);
+  frame.addColorStop(0, '#155e75');
+  frame.addColorStop(0.5, '#0b3548');
+  frame.addColorStop(1, '#082a3a');
+  ctx.fillStyle = frame;
   ctx.fill();
   ctx.restore();
-  rr(ctx, x, y, w, h, 14);
+  rr(ctx, x - 3, y - 3, w + 6, h + 6, 17);
   ctx.lineWidth = 3;
-  ctx.strokeStyle = PALETTE.brass;
+  ctx.strokeStyle = '#f2b705';
   ctx.stroke();
-  rr(ctx, x + 4, y + 4, w - 8, h - 8, 10);
+  rr(ctx, x + 2, y + 2, w - 4, h - 4, 13);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  rr(ctx, x + 2, y + 2, w - 4, h - 4, 13);
   ctx.lineWidth = 1.5;
-  ctx.strokeStyle = PALETTE.deckEdge;
+  ctx.strokeStyle = 'rgba(242,183,5,.65)';
   ctx.stroke();
+  // Rivets on the frame corners.
+  ctx.fillStyle = '#ffd60a';
+  for (const [rx, ry] of [[x + 3, y + 3], [x + w - 3, y + 3], [x + 3, y + h - 3], [x + w - 3, y + h - 3]]) {
+    ctx.beginPath(); ctx.arc(rx, ry, 2.6, 0, Math.PI * 2); ctx.fill();
+  }
 }
 
 export function text(ctx, str, x, y, size = 16, color = PALETTE.ink, align = 'left', weight = 800) {
@@ -176,39 +190,62 @@ function drawTerrain(ctx, G, x, y) {
   const py = BOARD_Y + y * TILE;
   const checker = (x + y) % 2 === 0;
   if (ch === 'X') {
-    // A hole: sky and clouds far below, jagged brass rim.
-    const hole = ctx.createRadialGradient(px + 31, py + 31, 4, px + 31, py + 31, 40);
-    hole.addColorStop(0, '#e8fbff'); hole.addColorStop(0.6, '#57c8ef'); hole.addColorStop(1, '#0077b6');
+    // A hole torn in the deck: dark void, clouds far below, jagged glowing rim.
+    const hole = ctx.createRadialGradient(px + 31, py + 31, 3, px + 31, py + 31, 44);
+    hole.addColorStop(0, '#06283d'); hole.addColorStop(0.55, '#0b4a6e'); hole.addColorStop(1, '#1280b8');
     ctx.fillStyle = hole;
     ctx.fillRect(px, py, TILE, TILE);
-    ctx.fillStyle = 'rgba(255,255,255,.9)';
-    ctx.beginPath(); ctx.ellipse(px + 20 + Math.sin(G.time + x) * 4, py + 40, 17, 7, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#8a5a00';
+    ctx.fillStyle = 'rgba(220,248,255,.75)';
+    ctx.beginPath(); ctx.ellipse(px + 22 + Math.sin(G.time + x) * 4, py + 42, 15, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(px + 42 - Math.sin(G.time * 0.8 + y) * 3, py + 24, 11, 5, 0, 0, Math.PI * 2); ctx.fill();
+    // Jagged torn edge on all four sides, hot brass rim.
+    ctx.save();
+    ctx.shadowColor = '#ffd60a'; ctx.shadowBlur = 7;
+    ctx.strokeStyle = '#f2b705';
     ctx.lineWidth = 3;
+    ctx.lineJoin = 'round';
     ctx.beginPath();
-    for (let i = 0; i <= 8; i += 1) {
-      const t = i / 8;
-      const jx = px + t * TILE;
-      const jy = py + 3 + pseudo(x * 9 + i) * 6;
-      if (i === 0) ctx.moveTo(jx, jy); else ctx.lineTo(jx, jy);
-    }
+    const jag = (i, s) => 2 + pseudo(x * 31 + y * 17 + i * 7 + s) * 7;
+    for (let i = 0; i <= 6; i += 1) { const jx = px + (i / 6) * TILE; const jy = py + jag(i, 1); if (i === 0) ctx.moveTo(jx, jy); else ctx.lineTo(jx, jy); }
+    for (let i = 1; i <= 6; i += 1) ctx.lineTo(px + TILE - jag(i, 2), py + (i / 6) * TILE);
+    for (let i = 1; i <= 6; i += 1) ctx.lineTo(px + TILE - (i / 6) * TILE, py + TILE - jag(i, 3));
+    for (let i = 1; i <= 6; i += 1) ctx.lineTo(px + jag(i, 4), py + TILE - (i / 6) * TILE);
+    ctx.closePath();
     ctx.stroke();
+    ctx.restore();
     return;
   }
-  const grad = ctx.createLinearGradient(px, py, px, py + TILE);
-  if (ch === 'H') { grad.addColorStop(0, '#fff7cf'); grad.addColorStop(1, '#ffd970'); }
-  else if (ch === 'W') { grad.addColorStop(0, '#c9f7ff'); grad.addColorStop(1, '#6fe3ff'); }
-  else if (checker) { grad.addColorStop(0, '#ffffff'); grad.addColorStop(1, '#c9f5e9'); }
-  else { grad.addColorStop(0, '#7fe7d2'); grad.addColorStop(1, '#2ec4b6'); }
+  // Raised plates cast a shadow on the tile below (high ground most).
+  if (ch === 'H') {
+    ctx.fillStyle = 'rgba(6,60,80,.4)';
+    ctx.fillRect(px + 3, py + TILE - 2, TILE - 2, 7);
+    ctx.fillRect(px + TILE - 2, py + 5, 5, TILE - 4);
+  }
+  const grad = ctx.createLinearGradient(px, py, px + TILE * 0.4, py + TILE);
+  if (ch === 'H') { grad.addColorStop(0, '#fffbe8'); grad.addColorStop(0.55, '#ffe58a'); grad.addColorStop(1, '#f5b921'); }
+  else if (ch === 'W') { grad.addColorStop(0, '#e3fbff'); grad.addColorStop(0.55, '#8fecff'); grad.addColorStop(1, '#2fc3ee'); }
+  else if (checker) { grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.55, '#e6fff4'); grad.addColorStop(1, '#a9ecd2'); }
+  else { grad.addColorStop(0, '#8ff0dc'); grad.addColorStop(0.55, '#3fd8c2'); grad.addColorStop(1, '#14a58f'); }
   ctx.fillStyle = grad;
   ctx.fillRect(px, py, TILE, TILE);
-  ctx.strokeStyle = 'rgba(10,110,125,.55)';
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(px + 0.75, py + 0.75, TILE - 1.5, TILE - 1.5);
-  // Brass rivets.
-  ctx.fillStyle = PALETTE.brass;
+  // Bevel: lit top/left edges, shaded bottom/right edges.
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(255,255,255,.95)';
+  ctx.beginPath(); ctx.moveTo(px + 1, py + TILE - 2); ctx.lineTo(px + 1, py + 1); ctx.lineTo(px + TILE - 2, py + 1); ctx.stroke();
+  ctx.strokeStyle = ch === 'H' ? 'rgba(138,90,0,.85)' : 'rgba(6,90,105,.8)';
+  ctx.beginPath(); ctx.moveTo(px + 2, py + TILE - 1.5); ctx.lineTo(px + TILE - 1.5, py + TILE - 1.5); ctx.lineTo(px + TILE - 1.5, py + 2); ctx.stroke();
+  // Inner panel line + diagonal sheen for plate texture.
+  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = 'rgba(10,110,125,.4)';
+  ctx.strokeRect(px + 7.5, py + 7.5, TILE - 15, TILE - 15);
+  ctx.strokeStyle = 'rgba(255,255,255,.35)';
+  ctx.beginPath(); ctx.moveTo(px + 10, py + TILE - 10); ctx.lineTo(px + TILE - 22, py + 10); ctx.stroke();
+  // Brass rivets with a dark seat.
   for (const [dx, dy] of [[6, 6], [TILE - 6, 6], [6, TILE - 6], [TILE - 6, TILE - 6]]) {
-    ctx.beginPath(); ctx.arc(px + dx, py + dy, 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(px + dx, py + dy + 0.8, 2.7, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(6,60,80,.55)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(px + dx, py + dy, 2.4, 0, Math.PI * 2);
+    ctx.fillStyle = '#f2b705'; ctx.fill();
   }
   const cx = px + TILE / 2;
   const cy = py + TILE / 2;
@@ -223,11 +260,21 @@ function drawTerrain(ctx, G, x, y) {
     }
     text(ctx, 'HIGH +10%', cx, py + 11, 10, '#8a5a00', 'center', 900);
   } else if (ch === 'C') {
-    // A brass-bound cargo crate to duck behind.
+    // A brass-bound cargo crate to duck behind, with a lit top face.
+    ctx.beginPath();
+    ctx.ellipse(px + 33, py + 57, 26, 6, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(6,60,80,.45)'; ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(px + 13, py + 20); ctx.lineTo(px + 19, py + 12); ctx.lineTo(px + 57, py + 12); ctx.lineTo(px + 53, py + 20);
+    ctx.closePath();
+    ctx.fillStyle = '#ffc46b'; ctx.fill();
+    ctx.lineWidth = 2.4; ctx.strokeStyle = '#7a4a00'; ctx.stroke();
     ctx.save();
-    ctx.shadowColor = 'rgba(0,60,80,.4)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 3;
+    ctx.shadowColor = 'rgba(0,60,80,.5)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 3;
     rr(ctx, px + 9, py + 20, 44, 34, 5);
-    ctx.fillStyle = '#e8a33d'; ctx.fill();
+    const crateGrad = ctx.createLinearGradient(px + 9, py + 20, px + 53, py + 54);
+    crateGrad.addColorStop(0, '#f7b955'); crateGrad.addColorStop(1, '#c97a1d');
+    ctx.fillStyle = crateGrad; ctx.fill();
     ctx.restore();
     rr(ctx, px + 9, py + 20, 44, 34, 5);
     ctx.lineWidth = 3; ctx.strokeStyle = '#7a4a00'; ctx.stroke();
@@ -305,19 +352,29 @@ export function drawUnit(ctx, unit, cx, cy, s = 1, time = 0, opts = {}) {
   ctx.translate(cx, y);
   ctx.scale(s, s);
   if (opts.dim) ctx.globalAlpha = 0.55;
-  // Coloured aura + shadow ellipse.
+  // Coloured aura ring + hard drop shadow ellipse.
+  ctx.beginPath();
+  ctx.ellipse(1.5, 26.5, 21, 6.5, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(4,40,60,.5)';
+  ctx.fill();
   ctx.save();
   ctx.shadowColor = unit.color;
-  ctx.shadowBlur = opts.selected ? 30 : 16;
+  ctx.shadowBlur = opts.selected ? 32 : 18;
   ctx.beginPath();
-  ctx.ellipse(0, 24, 24, 8, 0, 0, Math.PI * 2);
-  ctx.fillStyle = ally ? 'rgba(0,190,200,.75)' : 'rgba(216,27,96,.75)';
+  ctx.ellipse(0, 24, 25, 8.5, 0, 0, Math.PI * 2);
+  ctx.fillStyle = ally ? 'rgba(0,205,215,.8)' : 'rgba(235,30,105,.8)';
   ctx.fill();
   ctx.restore();
   ctx.beginPath();
-  ctx.ellipse(0, 25, 19, 6, 0, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(6,50,70,.35)';
-  ctx.fill();
+  ctx.ellipse(0, 24, 25, 8.5, 0, 0, Math.PI * 2);
+  ctx.lineWidth = 2.6;
+  ctx.strokeStyle = ally ? '#b2ffff' : '#ffb3d1';
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(0, 24, 18, 5.6, 0, 0, Math.PI * 2);
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = 'rgba(255,255,255,.75)';
+  ctx.stroke();
   if (opts.selected) {
     ctx.beginPath();
     ctx.ellipse(0, 24, 27 + Math.sin(time * 6) * 2.5, 10, 0, 0, Math.PI * 2);
@@ -325,27 +382,57 @@ export function drawUnit(ctx, unit, cx, cy, s = 1, time = 0, opts = {}) {
     ctx.strokeStyle = '#ffd60a';
     ctx.stroke();
   }
-  const ink = PALETTE.ink;
-  const body = (w, h, color) => {
+  const ink = '#0a2432';
+  // Two-tone shaded body: lit left, shadowed right, hard dark outline.
+  const bodyPath = (w, h) => {
     ctx.beginPath();
     ctx.moveTo(-w / 2, 22);
     ctx.lineTo(-w / 2 + 3, 22 - h);
     ctx.quadraticCurveTo(0, 16 - h, w / 2 - 3, 22 - h);
     ctx.lineTo(w / 2, 22);
     ctx.closePath();
+  };
+  const body = (w, h, color) => {
+    bodyPath(w, h);
     ctx.fillStyle = color;
     ctx.fill();
-    ctx.lineWidth = 3.2;
+    ctx.save();
+    bodyPath(w, h);
+    ctx.clip();
+    const g = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
+    g.addColorStop(0, 'rgba(255,255,255,.55)');
+    g.addColorStop(0.38, 'rgba(255,255,255,0)');
+    g.addColorStop(0.75, 'rgba(8,30,50,.12)');
+    g.addColorStop(1, 'rgba(8,30,50,.5)');
+    ctx.fillStyle = g;
+    ctx.fillRect(-w / 2, 10 - h, w, h + 14);
+    ctx.fillStyle = 'rgba(8,30,50,.35)';
+    ctx.fillRect(-w / 2, 16, w, 7);
+    ctx.restore();
+    bodyPath(w, h);
+    ctx.lineWidth = 4;
     ctx.strokeStyle = ink;
     ctx.stroke();
   };
-  const head = (skin = '#ffd9b3', r = 9.5, hy = -16) => {
+  const head = (skin = '#ffd9b3', r = 10, hy = -16) => {
     ctx.beginPath(); ctx.arc(0, hy, r, 0, Math.PI * 2);
     ctx.fillStyle = skin; ctx.fill();
-    ctx.lineWidth = 3; ctx.strokeStyle = ink; ctx.stroke();
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, hy, r, 0, Math.PI * 2); ctx.clip();
+    const g = ctx.createLinearGradient(-r, hy - r, r, hy + r);
+    g.addColorStop(0, 'rgba(255,255,255,.6)');
+    g.addColorStop(0.5, 'rgba(255,255,255,0)');
+    g.addColorStop(1, 'rgba(120,60,20,.45)');
+    ctx.fillStyle = g;
+    ctx.fillRect(-r, hy - r, r * 2, r * 2);
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(0, hy, r, 0, Math.PI * 2);
+    ctx.lineWidth = 3.6; ctx.strokeStyle = ink; ctx.stroke();
     ctx.fillStyle = ink;
-    ctx.beginPath(); ctx.arc(-3.4, hy - 1, 1.5, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(3.4, hy - 1, 1.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(-3.6, hy - 1, 1.7, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(3.6, hy - 1, 1.7, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = ink; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(0, hy + 3.4, 3.2, 0.25, Math.PI - 0.25); ctx.stroke();
   };
   const limb = (x1, y1, x2, y2, w = 6, color = unit.color) => {
     ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
@@ -554,22 +641,37 @@ export function drawUnit(ctx, unit, cx, cy, s = 1, time = 0, opts = {}) {
   ctx.restore();
   // HP bar + number (unscaled text for legibility).
   if (!opts.noHp) {
-    const w = 52 * s;
+    const w = 56 * s;
     const bx = cx - w / 2;
-    const by = cy + 30 * s;
-    rr(ctx, bx - 2, by - 2, w + 4, 13, 6);
-    ctx.fillStyle = 'rgba(10,40,55,.85)';
+    const by = cy + 29 * s;
+    rr(ctx, bx - 2.5, by - 2.5, w + 5, 17, 8);
+    ctx.fillStyle = 'rgba(6,32,48,.92)';
     ctx.fill();
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = '#f2b705';
+    ctx.stroke();
     const frac = Math.max(0, unit.hp / unit.maxHp);
-    rr(ctx, bx, by, w, 9, 4);
-    ctx.fillStyle = '#274b5a';
+    rr(ctx, bx, by, w, 12, 5);
+    ctx.fillStyle = '#1d3d4d';
     ctx.fill();
     if (frac > 0) {
-      rr(ctx, bx, by, Math.max(8, w * frac), 9, 4);
-      ctx.fillStyle = ally ? (frac > 0.35 ? '#00e676' : '#ffb300') : (frac > 0.35 ? '#ff2e7e' : '#ff9100');
+      const fw = Math.max(10, w * frac);
+      rr(ctx, bx, by, fw, 12, 5);
+      const g = ctx.createLinearGradient(bx, by, bx, by + 12);
+      const base = ally ? (frac > 0.35 ? '#00e676' : '#ffb300') : (frac > 0.35 ? '#ff2e7e' : '#ff9100');
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.35, base);
+      g.addColorStop(1, base);
+      ctx.fillStyle = g;
       ctx.fill();
+      // Segment ticks.
+      ctx.strokeStyle = 'rgba(6,32,48,.55)';
+      ctx.lineWidth = 1.6;
+      for (let i = 1; i < 5; i += 1) {
+        ctx.beginPath(); ctx.moveTo(bx + (w / 5) * i, by + 1); ctx.lineTo(bx + (w / 5) * i, by + 11); ctx.stroke();
+      }
     }
-    outlinedText(ctx, `${unit.hp}`, cx, by + 4.5, 12, '#ffffff');
+    outlinedText(ctx, `${unit.hp}`, cx, by + 6, 13.5, '#ffffff');
   }
 }
 
@@ -750,14 +852,25 @@ export function drawBattle(G, ctx) {
       reach = reachableTiles(B, selected);
       for (const node of reach.values()) {
         if (node.x === selected.x && node.y === selected.y) continue;
-        overlayTile(ctx, node.x, node.y, `rgba(0,140,255,${0.42 + pulse * 0.2})`, 'rgba(160,240,255,.98)');
+        // Saturated electric blue that cannot be mistaken for deck teal.
+        overlayTile(ctx, node.x, node.y, `rgba(0,90,255,${0.55 + pulse * 0.22})`, '#7dd7ff', 1);
+        const px = BOARD_X + node.x * TILE;
+        const py = BOARD_Y + node.y * TILE;
+        ctx.beginPath(); ctx.arc(px + TILE / 2, py + TILE / 2, 4, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fill();
       }
     }
     for (let y = 0; y < ROWS; y += 1) {
       for (let x = 0; x < COLS; x += 1) {
         const d = manhattan(selected.x, selected.y, x, y);
         if (d >= selected.rngMin && d <= selected.rngMax) {
-          overlayTile(ctx, x, y, `rgba(255,45,60,${0.10 + pulse * 0.08})`, 'rgba(255,30,60,.95)', 6);
+          // Blazing red-magenta weapon band, thick pulsing border.
+          overlayTile(ctx, x, y, `rgba(255,0,70,${0.34 + pulse * 0.16})`, '#ff1744', 3);
+          const px = BOARD_X + x * TILE;
+          const py = BOARD_Y + y * TILE;
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = 'rgba(255,255,255,.85)';
+          ctx.strokeRect(px + 6, py + 6, TILE - 12, TILE - 12);
         }
       }
     }
@@ -807,7 +920,7 @@ export function drawBattle(G, ctx) {
   const sorted = B.units.filter((u) => u.hp > 0).slice().sort((a, b) => a.py - b.py);
   for (const unit of sorted) {
     const [cx, cy] = tileCenter(unit.px, unit.py);
-    const scale = unit.boss ? 1.38 : unit.cls === 'brute' ? 1.22 : 1.13;
+    const scale = unit.boss ? 1.5 : unit.cls === 'brute' ? 1.34 : 1.26;
     drawUnit(ctx, unit, cx, cy - 4, scale, G.time, {
       selected: G.selectedId === unit.id || G.actingId === unit.id,
       dim: unit.side === 'ally' && unit.acted && B.phase === 'player',

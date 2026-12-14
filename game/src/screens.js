@@ -1,7 +1,7 @@
 // Non-battle screens: the poster title, campaign route map with squad
 // upgrades, the 1-of-3 upgrade draft, victory/defeat statistics, and help.
 
-import { ALLY_CLASSES, PALETTE, SQUAD, UPGRADES, VIEW_W } from './config.js';
+import { ALLY_CLASSES, PALETTE, SQUAD, UPGRADES, VIEW_H, VIEW_W } from './config.js';
 import { MISSIONS } from './maps.js';
 import { makeAlly, makeEnemy } from './units.js';
 import { button, drawBolt, drawUnit, outlinedText, panel, rr, skyBackground, text } from './render.js';
@@ -68,7 +68,7 @@ const NODE_POS = [
 
 export function drawCampaign(G, ctx) {
   skyBackground(ctx, G.time, 0.45);
-  outlinedText(ctx, '⚡ CAMPAIGN — THE BREAKING DECK ⚡', VIEW_W / 2, 52, 42, '#ffffff');
+  outlinedText(ctx, '⚡ CAMPAIGN — THE BREAKING DECK ⚡', 600, 52, 37, '#ffffff');
   // Route line.
   ctx.save();
   ctx.strokeStyle = '#ffffff';
@@ -84,11 +84,39 @@ export function drawCampaign(G, ctx) {
     const unlocked = mission.id <= G.save.unlocked;
     const stars = G.save.stars[mission.id] || 0;
     const selected = G.campaignSel === mission.id;
-    // Floating deck island.
+    // Floating deck island: porcelain plate, brass rim, rock keel, cloud ring.
     ctx.beginPath();
-    ctx.ellipse(x, y + 34, 62, 15, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    ctx.moveTo(x - 58, y + 30);
+    ctx.lineTo(x + 58, y + 30);
+    ctx.lineTo(x + 22, y + 78);
+    ctx.lineTo(x, y + 96);
+    ctx.lineTo(x - 24, y + 76);
+    ctx.closePath();
+    const keel = ctx.createLinearGradient(x, y + 28, x, y + 96);
+    keel.addColorStop(0, '#8a6a4a'); keel.addColorStop(1, '#4a3626');
+    ctx.fillStyle = keel; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = PALETTE.ink; ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(x, y + 30, 62, 15, 0, 0, Math.PI * 2);
+    const plate = ctx.createLinearGradient(x - 62, y + 15, x + 62, y + 45);
+    plate.addColorStop(0, '#ffffff'); plate.addColorStop(0.6, '#b9f2e2'); plate.addColorStop(1, '#2ec4b6');
+    ctx.fillStyle = plate;
     ctx.fill();
+    ctx.lineWidth = 3.5; ctx.strokeStyle = '#f2b705'; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.92)';
+    for (const [dx, dy, r] of [[-52, 44, 17], [0, 52, 21], [52, 44, 16]]) {
+      ctx.beginPath(); ctx.arc(x + dx, y + dy, r, 0, Math.PI * 2); ctx.fill();
+    }
+    // Mini storm rod on cleared islands.
+    if (stars) {
+      ctx.strokeStyle = '#7a4a00'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.moveTo(x + 44, y + 28); ctx.lineTo(x + 44, y - 2); ctx.stroke();
+      ctx.save();
+      ctx.shadowColor = '#ffd60a'; ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.arc(x + 44, y - 8, 7, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffe45e'; ctx.fill();
+      ctx.restore();
+    }
     ctx.save();
     if (selected) { ctx.shadowColor = '#ffd60a'; ctx.shadowBlur = 30; }
     ctx.beginPath(); ctx.arc(x, y, selected ? 46 : 40, 0, Math.PI * 2);
@@ -104,8 +132,8 @@ export function drawCampaign(G, ctx) {
   });
   // Boss looming over the last node.
   const boss = makeEnemy('boss', 0, 0);
-  drawUnit(ctx, boss, 1150, 190, 1.7, G.time, { noHp: true });
-  outlinedText(ctx, 'CAPTAIN VEX', 1150, 268, 19, '#ffffff');
+  drawUnit(ctx, boss, 1186, 148, 1.3, G.time, { noHp: true });
+  outlinedText(ctx, 'CAPTAIN VEX', 1186, 208, 16, '#ffffff');
   // Briefing + upgrades strip.
   const mission = MISSIONS.find((m) => m.id === G.campaignSel) || MISSIONS[0];
   panel(ctx, 40, 566, 700, 128);
@@ -166,6 +194,18 @@ export function drawUpgrade(G, ctx) {
   text(ctx, 'Upgrades stack for the whole campaign and save locally.', VIEW_W / 2, 580, 16, '#083b4c', 'center', 800);
 }
 
+function starPath(ctx, cx, cy, r) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i += 1) {
+    const rad = i % 2 === 0 ? r : r * 0.46;
+    const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+    const x = cx + Math.cos(ang) * rad;
+    const y = cy + Math.sin(ang) * rad;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+}
+
 export function drawResult(G, ctx) {
   const R = G.result;
   skyBackground(ctx, G.time, R.won ? 0.9 : 0.25);
@@ -173,34 +213,101 @@ export function drawResult(G, ctx) {
     ctx.fillStyle = 'rgba(30,10,50,.45)';
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   }
-  outlinedText(ctx, R.won ? '⚡ VICTORY ⚡' : 'THE DECK FALLS', VIEW_W / 2, 96, 76, R.won ? '#ffffff' : '#ff8a9e');
-  text(ctx, R.subtitle, VIEW_W / 2, 152, 21, '#083b4c', 'center', 900);
-  if (R.won && R.stars) outlinedText(ctx, '★'.repeat(R.stars) + '☆'.repeat(3 - R.stars), VIEW_W / 2, 198, 48, '#ffd60a');
-  panel(ctx, 340, 240, 600, 300);
-  const rows = [
-    ['Turns taken', `${R.turns}`],
-    ['Boarders downed', `${R.kills}`],
-    ['Damage dealt', `${R.dealt}`],
-    ['Accuracy', `${R.accuracy}% (${R.hits}/${R.shots})`],
-    ['Allies standing', `${R.standing}/6`],
-    ['Storm strikes called', `${R.strikes}`],
-  ];
-  rows.forEach(([label, value], i) => {
-    const y = 282 + i * 40;
-    text(ctx, label, 386, y, 18, PALETTE.muted, 'left', 800);
-    text(ctx, value, 894, y, 21, PALETTE.ink, 'right', 900);
-  });
-  if (R.mvp) {
-    const mvpUnit = R.mvpUnit;
-    if (mvpUnit) drawUnit(ctx, mvpUnit, 190, 390, 1.7, G.time, { noHp: true });
-    outlinedText(ctx, 'MVP', 190, 300, 26, '#ffd60a');
-    outlinedText(ctx, R.mvp, 190, 478, 24, '#ffffff');
-    text(ctx, R.mvpLine, 190, 506, 15, '#dff7ff', 'center', 800);
+  // Deck strip the squad stands on.
+  ctx.fillStyle = '#0e7c86';
+  ctx.beginPath();
+  ctx.moveTo(0, 648); ctx.lineTo(1280, 618); ctx.lineTo(1280, 720); ctx.lineTo(0, 720);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#f2b705'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(0, 648); ctx.lineTo(1280, 618); ctx.stroke();
+  // Confetti sparks on a win.
+  if (R.won) {
+    const colors = ['#ffd60a', '#ff2e7e', '#00e5ff', '#69f0ae', '#ffffff'];
+    for (let i = 0; i < 90; i += 1) {
+      const px = ((i * 173 + G.time * (30 + (i % 5) * 14)) % 1320) - 20;
+      const py = ((i * 97 + G.time * (46 + (i % 7) * 11)) % 620);
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(G.time * 2 + i);
+      ctx.fillStyle = colors[i % colors.length];
+      ctx.fillRect(-4, -2, 8, 4);
+      ctx.restore();
+    }
   }
-  if (R.won && R.nextMission) button(G, ctx, 400, 580, 220, 56, '▶ NEXT MISSION', 'next', { hot: true, size: 18 });
-  else if (R.won) button(G, ctx, 400, 580, 220, 56, '🗺 CAMPAIGN MAP', 'campaign', { hot: true, size: 18 });
-  else button(G, ctx, 400, 580, 220, 56, '↻ RETRY', 'retry', { hot: true, size: 19 });
-  button(G, ctx, 660, 580, 220, 56, '🗺 CAMPAIGN MAP', 'campaign', { size: 18 });
+  outlinedText(ctx, R.won ? '⚡ VICTORY ⚡' : 'THE DECK FALLS', VIEW_W / 2, 74, 92, R.won ? '#ffffff' : '#ff8a9e');
+  panel(ctx, 290, 118, 700, 42, '#fff3b0');
+  text(ctx, R.subtitle, VIEW_W / 2, 140, R.subtitle.length > 58 ? 15 : 17.5, PALETTE.ink, 'center', 900);
+  // Three big stars with captions.
+  if (R.won) {
+    const captions = ['Mission won', 'Squad standing', 'Under par'];
+    for (let i = 0; i < 3; i += 1) {
+      const cx = VIEW_W / 2 + (i - 1) * 150;
+      const lit = i < R.stars;
+      ctx.save();
+      if (lit) { ctx.shadowColor = '#ffd60a'; ctx.shadowBlur = 30; }
+      starPath(ctx, cx, 208, 42);
+      const g = ctx.createLinearGradient(cx, 166, cx, 250);
+      g.addColorStop(0, lit ? '#fff6b7' : '#c7d8de');
+      g.addColorStop(1, lit ? '#f59e0b' : '#8fa8b2');
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.restore();
+      starPath(ctx, cx, 208, 42);
+      ctx.lineWidth = 4; ctx.strokeStyle = '#7a4a00'; ctx.stroke();
+      outlinedText(ctx, captions[i], cx, 264, 14.5, lit ? '#ffd60a' : '#dff7ff');
+    }
+  }
+  // Stat tiles row.
+  const tiles = [
+    ['ROUNDS', `${R.turns}`],
+    ['FOES DOWNED', `${R.kills}`],
+    ['DAMAGE', `${R.dealt}`],
+    ['ACCURACY', `${R.accuracy}%`],
+    ['STANDING', `${R.standing}/6`],
+    ['STRIKES ⚡', `${R.strikes}`],
+  ];
+  tiles.forEach(([label, value], i) => {
+    const x = 70 + i * 194;
+    panel(ctx, x, 288, 176, 92, '#12303f');
+    text(ctx, label, x + 88, 314, 13.5, '#8fecff', 'center', 900);
+    outlinedText(ctx, value, x + 88, 350, 40, '#ffffff');
+  });
+  // MVP + squad lineup.
+  if (R.mvpUnit) {
+    panel(ctx, 70, 398, 300, 150, '#fff8e1');
+    text(ctx, '★ MVP', 92, 422, 17, '#b8860b', 'left', 900);
+    drawUnit(ctx, R.mvpUnit, 132, 478, 1.25, G.time, { noHp: true });
+    text(ctx, R.mvp, 186, 452, 27, '#0e7c86', 'left', 900);
+    text(ctx, R.mvpLine, 186, 482, R.mvpLine.length > 24 ? 11 : 13, PALETTE.ink, 'left', 800);
+    text(ctx, 'The storm remembers.', 186, 506, 13, PALETTE.muted, 'left', 800);
+  }
+  const squad = R.squadUnits && R.squadUnits.length
+    ? R.squadUnits
+    : SQUAD.map((member, i) => makeAlly(i, 0, 0, G.save.upgrades));
+  squad.forEach((unit, i) => {
+    const x = 452 + i * 128;
+    drawUnit(ctx, unit, x, 462, 1.18, G.time, { noHp: true, dim: unit.hp <= 0 });
+    outlinedText(ctx, unit.name, x, 518, 16, '#ffffff');
+    outlinedText(ctx, unit.hp > 0 ? `HP ${unit.hp}/${unit.maxHp}` : 'WOUNDED', x, 538, 12.5, unit.hp > 0 ? '#b2ffff' : '#ff8a9e');
+  });
+  // Draft preview: the 1-of-3 waiting on the next screen, with real numbers.
+  const choices = R.won && G.upgradeChoices && G.upgradeChoices.length === 3 ? G.upgradeChoices : null;
+  if (choices) {
+    text(ctx, 'DRAFT 1 OF 3 — SQUAD UPGRADE AWAITS', VIEW_W / 2, 580, 16, '#083b4c', 'center', 900);
+    choices.forEach((id, i) => {
+      const up = UPGRADES.find((u) => u.id === id);
+      if (!up) return;
+      const x = 150 + i * 350;
+      panel(ctx, x, 596, 310, 64, '#ffffff');
+      outlinedText(ctx, '✦', x + 32, 628, 32, '#f2b705');
+      text(ctx, up.name.toUpperCase(), x + 58, 618, 15.5, '#0e7c86', 'left', 900);
+      text(ctx, up.text, x + 58, 642, up.text.length > 34 ? 11 : 12.5, PALETTE.ink, 'left', 800);
+    });
+  }
+  if (R.won && R.nextMission) button(G, ctx, 400, 668, 220, 44, '▶ NEXT MISSION', 'next', { hot: true, size: 17 });
+  else if (R.won) button(G, ctx, 400, 668, 220, 44, '🗺 CAMPAIGN MAP', 'campaign', { hot: true, size: 17 });
+  else button(G, ctx, 400, 668, 220, 44, '↻ RETRY', 'retry', { hot: true, size: 18 });
+  button(G, ctx, 660, 668, 220, 44, '🗺 CAMPAIGN MAP', 'campaign', { size: 17 });
 }
 
 export function drawHelp(G, ctx) {

@@ -110,6 +110,31 @@ function threatScene(G, api) {
   for (const f of G.floaters) f.at = G.time - 0.15;
 }
 
+function victoryScene(G, api) {
+  api.startBattle(MISSIONS[5], { mode: 'campaign' }); // Crossfire Gallery, won
+  freeze(G, 14.6);
+  const B = G.battle;
+  const hp = { Mara: 31, Ivo: 24, Sable: 19, Noor: 23, Pell: 25, Juno: 17 };
+  for (const unit of B.units) {
+    if (unit.side === 'ally') unit.hp = hp[unit.name] ?? unit.hp;
+  }
+  const mvp = B.units.find((u) => u.name === 'Noor');
+  mvp.kills = 4; mvp.dealt = 63;
+  G.screen = 'result';
+  G.pendingUpgrade = true;
+  G.upgradeChoices = ['coils', 'capacitor', 'edges'];
+  G.result = {
+    won: true,
+    subtitle: 'Mission 6 · Crossfire Gallery — deck clear!',
+    stars: 3, turns: 6, kills: 9, dealt: 214, standing: 6,
+    shots: 31, hits: 27, accuracy: 87, strikes: 2,
+    mvp: 'Noor', mvpUnit: mvp,
+    mvpLine: '63 DMG · 4 kills',
+    squadUnits: B.units.filter((u) => u.side === 'ally'),
+    nextMission: true,
+  };
+}
+
 function campaignScene(G) {
   freeze(G, 8.2);
   G.screen = 'campaign';
@@ -160,7 +185,8 @@ function bossScene(G, api) {
 }
 
 export function stageShot(name, G, api) {
-  if (name === 'threat') threatScene(G, api);
+  if (name === 'victory') victoryScene(G, api);
+  else if (name === 'threat') threatScene(G, api);
   else if (name === 'campaign') campaignScene(G);
   else if (name === 'boss') bossScene(G, api);
   else coverScene(G, api);
